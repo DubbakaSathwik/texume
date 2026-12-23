@@ -105,6 +105,7 @@ scripts/backup.sh restore backups/FILE.gz texume_restored
 | `"compiler": "wrong_secret"` | `COMPILER_SHARED_SECRET` differs between the two services |
 | Fine, but the site cannot connect | `CORS_ALLOWED_ORIGINS` or `NEXT_PUBLIC_API_BASE_URL` is wrong |
 | AI buttons fail | Check `NVIDIA_API_KEY` and NVIDIA's limits |
+| AI buttons stop working one day | NVIDIA retires old models. Set `AI_TEXT_MODEL` and `AI_VISION_MODEL` on `texume-api` to a current one that reads images, then run the real-AI tests |
 
 ## When real people depend on it
 Do these before opening Texume to the public, or above about 60 active users:
