@@ -1,19 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { test as base, expect, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
-export { expect, type Page };
+export { expect, test, type Page };
 
-/** Each test is a new person with a new address, so tests do not share data or limits. */
-export const test = base.extend<{ email: string }>({
-  email: async ({}, provide) => provide(`${randomUUID().slice(0, 12)}@example.com`),
-  context: async ({ context, email }, provide) => {
-    await context.addInitScript((value) => {
-      if (!localStorage.getItem("texume-emulator-email"))
-        localStorage.setItem("texume-emulator-email", value);
-    }, email);
-    await provide(context);
-  },
-});
+export const PASSWORD = "a long enough password";
 
 export const isPhone = (page: Page) => page.viewportSize()!.width < 600;
 
@@ -53,14 +43,40 @@ export const HISTORY =
   "Weather Desk, live demo. Shows city forecasts from a public API. Web intern at Campus Lab, " +
   "built the event sign-up pages. Python, React, MongoDB.";
 
-export async function signUp(page: Page) {
+/** A new person each time, so tests do not share data or limits. */
+export async function createAccount(page: Page) {
+  const email = `${randomUUID().slice(0, 12)}@example.com`;
   await page.goto("/");
-  await page.getByRole("button", { name: "Continue with Google" }).first().click();
+  await page.getByRole("button", { name: "Create your account" }).first().click();
+  const form = page.getByRole("dialog");
+  await form.getByLabel("Email").fill(email);
+  await form.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await form.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByRole("heading", { name: "Create your profile" })).toBeVisible();
+  return email;
+}
+
+export async function signIn(page: Page, email: string, password = PASSWORD) {
+  await page.getByRole("button", { name: "Sign in", exact: true }).first().click();
+  const form = page.getByRole("dialog");
+  await form.getByLabel("Email").fill(email);
+  await form.getByLabel("Password", { exact: true }).fill(password);
+  await form.getByRole("button", { name: "Sign in", exact: true }).click();
+}
+
+export async function fillProfile(page: Page) {
   await page.getByLabel("Profile name").fill("Developer");
   await page.getByLabel("Target role").fill("Full-stack developer, Hyderabad");
+  await page.getByLabel("Full name").fill("Asha Rao");
   await page.getByLabel("Portfolio link").fill("asha.example.com");
+}
+
+export async function signUp(page: Page) {
+  const email = await createAccount(page);
+  await fillProfile(page);
   await page.getByRole("button", { name: "Create profile" }).click();
   await expect(page.getByRole("heading", { name: "Pick a template" })).toBeVisible();
+  return email;
 }
 
 /** Sorts a history and approves every section. */

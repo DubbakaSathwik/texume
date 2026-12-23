@@ -9,7 +9,7 @@ dependencies = [
   "pydantic>=2.14,<3",
   "pydantic-settings>=2,<3",
   "pymongo>=4.20,<5",
-  "firebase-admin>=7.8,<8",
+  "argon2-cffi>=25.1,<26",
   "httpx>=0.28,<1",
   "pillow>=13,<14",
   "pypdfium2>=5.16,<6",
@@ -44,5 +44,5 @@ files = ["app", "migrations"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["firebase_admin.*", "pypdfium2.*"]
+module = ["pypdfium2.*"]
 ignore_missing_imports = true

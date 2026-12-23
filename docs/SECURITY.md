@@ -1,21 +1,36 @@
 # Security
 
 ## Sign-in
-- Google only, through Firebase. `backend/app/core/auth.py` is the single place that checks tokens: signature, expiry, project and issuer.
-- Deleting something also checks whether the token was revoked.
-- User IDs and roles sent by the browser are never used. The MVP has no admin role.
-- In production the app refuses to start with the Firebase emulator on, a `*` CORS origin, no service account, a short compiler secret or an `http` compiler address.
+- Email and password. Passwords are stored only as Argon2id hashes, with OWASP's minimum settings.
+- Passwords need 8 to 128 characters. A short list of the most common ones is refused.
+- A session is a random 256-bit token that lasts 30 days. The database keeps only its SHA-256, so a copy of the database does not let anyone sign in. Signing out ends the session at once.
+- `backend/app/core/auth.py` is the single place that checks requests. User IDs sent by the browser are never used. The MVP has no admin role.
+- A wrong password and an unknown email give the same answer, and both check a hash.
+- Password tries: 10 per email in 15 minutes, and 30 a minute per address.
+- In production the app refuses to start with a `*` CORS origin, a short compiler secret or an `http` compiler address.
+
+**Known limits, accepted for now:**
+- **Emails are not verified,** because no email service is connected. Somebody can register an email that is not theirs.
+- **There is no "forgot password".** The owner can give a person a new password with `scripts/set_password.py` (below). They cannot change it in the app yet.
+- Signing up shows whether an email already has an account.
+- Somebody who knows an email can block new sign-ins to it for 15 minutes with wrong tries. People already signed in are not affected.
+- The token is in local storage, so harmful script on the site could read it. User text is never shown as HTML, and Phase 4 adds a content policy.
+
+To set a new password, with `backend/.env` pointing at the right database, run this from `backend/`. Confirm first that the person really owns the email:
+
+```bash
+uv run python -m scripts.set_password name@example.com
+```
 
 ## One user cannot reach another's data
-Only `backend/app/repositories/` touches MongoDB, and an automated test enforces it. Every query there adds the verified user's ID. Another user's item returns 404, the same as a missing one. Database validators refuse documents with unknown fields.
+Only `backend/app/repositories/` touches MongoDB, and an automated test enforces it. Every query there adds the signed-in user's ID. Another user's item returns 404, the same as a missing one. Database validators refuse documents with unknown fields.
 
 ## In the browser
 - Unsaved resume text is kept in this browser's local storage, under the person's ID. Signing out removes it, and so does somebody else signing in. Anyone using the same browser profile while signed in can read it.
-- The pretend sign-in used for local work cannot be built into a site that uses a public backend.
-- The frontend holds only public settings.
+- The frontend holds only one public setting, the backend's address.
 
 ## Untrusted LaTeX
-The compiler is a separate service with no database, Firebase or AI keys. LaTeX runs:
+The compiler is a separate service with no database or AI keys. LaTeX runs:
 - as a separate weak user (10001) with no privileges
 - with an empty environment and in a folder deleted afterwards
 - without shell commands, and with limits on CPU, time, memory, file size and processes
@@ -42,6 +57,7 @@ CORS limited to the site. Size limits on every request. Security headers. Error 
 |---|---|
 | Requests per address | 300 a minute, set by `ADDRESS_REQUESTS_PER_MINUTE` (a coarse brake; the address can be forged) |
 | Requests per user | 120 a minute |
+| Password tries | 10 per email in 15 minutes, 30 a minute per address |
 | Compiles per user | 20 a minute |
 | AI actions per user | 6 a minute, 30 a day |
 

@@ -65,7 +65,7 @@ function Form({ me }: { me: Me }) {
     me.profile ?? {
       profile_name: "",
       target_role: "",
-      full_name: me.name,
+      full_name: "",
       email: me.email,
       portfolio_url: "",
       github_url: "",

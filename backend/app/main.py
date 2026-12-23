@@ -6,7 +6,6 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
 
-import firebase_admin
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -15,7 +14,6 @@ from starlette.middleware.cors import CORSMiddleware
 
 from app.api import account, resumes, sections, templates
 from app.core import errors
-from app.core.auth import start_firebase
 from app.core.config import Settings
 from app.core.middleware import RateLimiter, RequestMiddleware
 from app.repositories import connect, open_store
@@ -70,7 +68,6 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
         client, db = connect(config.mongodb_uri.get_secret_value(), config.mongodb_db_name)
         state = app.state
         state.store = open_store(db, config.ai_daily_limit)
-        state.firebase = start_firebase(config)
         state.compiler = Compiler(config)
         state.provider = provider or NvidiaProvider(config)
         state.background = set()
@@ -79,14 +76,15 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
             task.cancel()
         await state.provider.close()
         await state.compiler.close()
-        firebase_admin.delete_app(state.firebase)
         await client.close()
 
     docs: dict[str, Any] = {}
     if config.app_env == "production":
         docs = {"docs_url": None, "redoc_url": None, "openapi_url": None}
     app = FastAPI(title="Texume API", version="1", lifespan=lifespan, **docs)
+    app.state.settings = config
     app.state.limiter = RateLimiter()
+    app.state.password_tries = RateLimiter(window=15 * 60)
     _add_error_handlers(app)
     app.add_middleware(
         RequestMiddleware,

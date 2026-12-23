@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import {
   addDetails,
+  createAccount,
+  fillProfile,
   HISTORY,
   isPhone,
   noSidewaysScroll,
@@ -14,17 +16,15 @@ import {
   test,
 } from "./helpers";
 
-test("from sign-in to a downloaded PDF", async ({ page }) => {
+test("from a new account to a downloaded PDF", async ({ page }) => {
   const problems: string[] = [];
   page.on("console", (m) => m.type() === "error" && problems.push(m.text()));
   page.on("pageerror", (e) => problems.push(String(e)));
 
   await page.goto("/");
   await shot(page, "landing", true);
-  await page.getByRole("button", { name: "Continue with Google" }).first().click();
-  await page.getByLabel("Profile name").fill("Developer");
-  await page.getByLabel("Target role").fill("Full-stack developer, Hyderabad");
-  await page.getByLabel("Portfolio link").fill("asha.example.com");
+  await createAccount(page);
+  await fillProfile(page);
   await shot(page, "profile");
   await noSidewaysScroll(page);
   await page.getByRole("button", { name: "Create profile" }).click();

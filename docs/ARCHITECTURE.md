@@ -2,15 +2,13 @@
 
 ```
 Browser: static Next.js app (Render Static Site)
-   |-- Firebase Auth       Google sign-in, returns an ID token
-   v  Authorization: Bearer <ID token>
+   v  Authorization: Bearer <session token>
 Backend: FastAPI (Render, Docker)
-   |-- Firebase            verify token
    |-- MongoDB Atlas       all saved data
    |-- NVIDIA API          sort, fill, repair, import
    v  shared secret header
 Compiler: FastAPI + pdfLaTeX (Render, Docker)
-      no database, Firebase or AI keys; temporary files only
+      no database or AI keys; temporary files only
 ```
 
 ## Frontend limits
@@ -21,7 +19,7 @@ Routes: `/`, `/create-profile`, `/templates`, `/my-details`, `/editor`, `/ai-fil
 ## Repository layout
 
 ```
-frontend/   src/app, src/screens, src/components, src/lib/api (backend and Firebase), e2e
+frontend/   src/app, src/screens, src/components, src/lib/api (backend client), e2e
 backend/    app/api, app/core, app/models, app/repositories, app/services,
             app/latex_templates (classic, centered, banner), migrations, tests
 compiler/   app, tests
@@ -51,7 +49,9 @@ Repository functions require the verified user and add `owner_uid` to every quer
 | Method and path | Purpose |
 |---|---|
 | `GET /health` (no prefix, no token) | Status and database check |
-| `GET /me` | User, profile, AI actions left; creates the user record on first call |
+| `POST /auth/sign-up`, `POST /auth/sign-in` (no token) | Email and password; returns a session token |
+| `POST /auth/sign-out` | Ends this session |
+| `GET /me` | Email, profile, AI actions left |
 | `PUT /profile` | Create or update the profile |
 | `GET /sections` | All sections |
 | `PUT /sections/{kind}` | Save a manual edit |
@@ -99,17 +99,16 @@ See `SECURITY.md` for sign-in, access, compiler isolation, uploads and limits.
 
 | Service | Variable | Secret |
 |---|---|---|
-| Frontend | `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_FIREBASE_API_KEY`, `_AUTH_DOMAIN`, `_PROJECT_ID`, `_APP_ID` | No, public by design. A build stops if one is missing |
-| Frontend | `NEXT_PUBLIC_FIREBASE_EMULATOR` | No. Local work only; a build for a public backend refuses it |
-| Backend | `MONGODB_URI`, `NVIDIA_API_KEY`, `COMPILER_SHARED_SECRET`, `FIREBASE_SERVICE_ACCOUNT_JSON` | Yes |
-| Backend | `APP_ENV`, `MONGODB_DB_NAME`, `FIREBASE_PROJECT_ID`, `CORS_ALLOWED_ORIGINS`, `COMPILER_URL`, `AI_TEXT_MODEL`, `AI_VISION_MODEL`, `AI_DAILY_LIMIT`, `ADDRESS_REQUESTS_PER_MINUTE` | No |
+| Frontend | `NEXT_PUBLIC_API_BASE_URL` | No, public by design. A build stops if it is missing or not `https` |
+| Backend | `MONGODB_URI`, `NVIDIA_API_KEY`, `COMPILER_SHARED_SECRET` | Yes |
+| Backend | `APP_ENV`, `MONGODB_DB_NAME`, `CORS_ALLOWED_ORIGINS`, `COMPILER_URL`, `AI_TEXT_MODEL`, `AI_VISION_MODEL`, `AI_DAILY_LIMIT`, `ADDRESS_REQUESTS_PER_MINUTE` | No |
 | Compiler | `COMPILER_SHARED_SECRET` | Yes |
 
 ## Sleeping services
 Free Render services sleep after 15 idle minutes. The app calls the backend's `/health` when it opens, and the backend wakes the compiler. Requests wait until it answers, for up to 2 minutes. After 3 seconds the interface says "Starting the server".
 
 ## Sign-in in the browser
-`lib/api/account.ts` is the only file that uses Firebase. It opens Google in a window, and leaves the page instead when the browser blocks windows. Each request carries the ID token. A 401 renews the token once; a second 401 signs the person out. Signing out in one tab signs out the others.
+After signing up or in, the backend gives the browser a session token, which `lib/api/account.ts` keeps in local storage and `http.ts` sends with each request. A session lasts 30 days. If the backend refuses it, the person goes back to the landing page and their unsaved text stays. Signing out in one tab signs out the others.
 
 ## Unsaved text
 Every change is written to the browser first (`lib/drafts.ts`) and removed once the server has it. Text left by a closed tab comes back when that page opens. If the server's copy changed meanwhile, the person chooses "Keep mine" or "Use the other one". If a save reached the server but its answer was lost, it counts as saved.
@@ -118,4 +117,4 @@ Every change is written to the browser first (`lib/drafts.ts`) and removed once 
 60 users with 7 sections and 10 resumes each should stay in the tens of megabytes. The first limits to be felt are likely compile speed at 0.1 CPU, sleeping services, and NVIDIA's request limit. Paid Render and Atlas plans need configuration changes only.
 
 ## Testing
-Backend: pytest against a real disposable MongoDB and the Firebase Auth emulator, with recorded or fake AI replies in CI and a separate manual run against the real NVIDIA API. Frontend: Vitest and Playwright at 1280 and 390 px, compared with `design/reference/`. Compiler: a set of good, broken and harmful files.
+Backend: pytest against a real disposable MongoDB, with recorded or fake AI replies in CI and a separate manual run against the real NVIDIA API. Frontend: Vitest and Playwright at 1280 and 390 px, compared with `design/reference/`. Compiler: a set of good, broken and harmful files.

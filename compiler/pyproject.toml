@@ -1,7 +1,7 @@
 [project]
 name = "texume-compiler"
 version = "0.1.0"
-description = "Compiles untrusted LaTeX to PDF. Holds no database, Firebase or AI keys."
+description = "Compiles untrusted LaTeX to PDF. Holds no database or AI keys."
 requires-python = ">=3.12,<3.14"
 dependencies = ["fastapi>=0.168,<0.169", "uvicorn>=0.58,<0.59"]
 

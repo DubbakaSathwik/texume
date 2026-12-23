@@ -1,10 +1,4 @@
-import {
-  currentUser,
-  finishRedirect,
-  signInWithGoogle,
-  signOutOfGoogle,
-  watchUser,
-} from "./account";
+import { remember, session, watchUser } from "./account";
 import { json, pdf, request, wake } from "./http";
 import type { Api, Question, Repair, Resume, ResumeSummary, Section, Template } from "./types";
 
@@ -12,14 +6,28 @@ const AI_WAIT = 300_000; // AI may think, answer badly, and be asked again
 const id = encodeURIComponent;
 
 export const client: Api = {
-  signIn: signInWithGoogle,
-  finishSignIn: finishRedirect,
-  signOut: signOutOfGoogle,
-  user: currentUser,
+  signUp: async (email, password) =>
+    remember(
+      await json("/auth/sign-up", { method: "POST", json: { email, password }, open: true }),
+    ),
+  signIn: async (email, password) =>
+    remember(
+      await json("/auth/sign-in", { method: "POST", json: { email, password }, open: true }),
+    ),
+  signOut: async () => {
+    // Nobody should wait for a sleeping server to sign out, so this browser forgets regardless.
+    if (session())
+      await Promise.race([
+        request("/auth/sign-out", { method: "POST" }).catch(() => {}),
+        new Promise((done) => setTimeout(done, 3000)),
+      ]);
+    remember(null);
+  },
+  user: () => session()?.user_id ?? null,
   watchUser,
   wake,
 
-  me: async () => ((await currentUser()) ? json("/me") : null),
+  me: async () => (session() ? json("/me") : null),
   saveProfile: (profile) => json("/profile", { method: "PUT", json: profile }),
 
   sections: () => json<Section[]>("/sections"),

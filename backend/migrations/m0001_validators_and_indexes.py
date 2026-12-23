@@ -58,7 +58,20 @@ PENDING = {
 }
 
 VALIDATORS: dict[str, dict[str, Any]] = {
-    "users": strict({"_id": UID, "email": text(320), "name": text(300)}),
+    "users": strict({"_id": UID, "email": text(320), "password_hash": text(200)}),
+    "sessions": {
+        "$jsonSchema": {
+            "bsonType": "object",
+            "additionalProperties": False,
+            "required": ["_id", "owner_uid", "created_at", "expires_at"],
+            "properties": {
+                "_id": {"bsonType": "string", "minLength": 64, "maxLength": 64},
+                "owner_uid": UID,
+                "created_at": DATE,
+                "expires_at": DATE,
+            },
+        }
+    },
     "profiles": strict(
         {
             "owner_uid": UID,
@@ -132,6 +145,11 @@ VALIDATORS: dict[str, dict[str, Any]] = {
 }
 
 INDEXES: dict[str, list[IndexModel]] = {
+    "users": [IndexModel([("email", ASCENDING)], name="one_account_per_email", unique=True)],
+    "sessions": [
+        IndexModel([("owner_uid", ASCENDING)], name="own"),
+        IndexModel([("expires_at", ASCENDING)], name="remove_expired", expireAfterSeconds=0),
+    ],
     "profiles": [IndexModel([("owner_uid", ASCENDING)], name="one_profile_per_user", unique=True)],
     "sections": [
         IndexModel(

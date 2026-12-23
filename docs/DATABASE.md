@@ -4,7 +4,8 @@ MongoDB. Collections, rules and indexes are created by `backend/migrations/`, wh
 
 | Collection | Holds | Unique rule |
 |---|---|---|
-| `users` | Email and name, by Firebase user ID | `_id` |
+| `users` | Email in lower case, and the Argon2id hash of the password | One per email |
+| `sessions` | SHA-256 of each session token; removed after 30 days | `_id` |
 | `profiles` | Name, role, email, links | One per user |
 | `sections` | `active`, `pending` and `history` text | One per user, profile and kind |
 | `templates` | Imported templates | |

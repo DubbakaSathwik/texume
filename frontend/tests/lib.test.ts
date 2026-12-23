@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ago } from "@/lib/ago";
 import { ApiError } from "@/lib/api";
 import { explain, hasCode } from "@/lib/errors";
+import { checkSignIn } from "@/components/sign-in";
 import { settingsProblem } from "@/lib/settings-check";
 import { plain, sheetSections } from "@/lib/tex";
 import { initials } from "@/components/account-menu";
@@ -33,29 +34,22 @@ describe("reading LaTeX back for the page picture", () => {
 });
 
 describe("build settings", () => {
-  const good = {
-    NEXT_PUBLIC_API_BASE_URL: "https://api.example.com",
-    NEXT_PUBLIC_FIREBASE_API_KEY: "a",
-    NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: "b",
-    NEXT_PUBLIC_FIREBASE_PROJECT_ID: "c",
-    NEXT_PUBLIC_FIREBASE_APP_ID: "d",
-  };
   it("stops a build that would not work", () => {
-    expect(settingsProblem(good)).toBe("");
-    expect(settingsProblem({ ...good, NEXT_PUBLIC_FIREBASE_APP_ID: "" })).toMatch(/APP_ID/);
+    const check = (url?: string) => settingsProblem({ NEXT_PUBLIC_API_BASE_URL: url });
+    expect(check("https://api.example.com")).toBe("");
+    expect(check("http://localhost:8000")).toBe("");
+    expect(check()).toMatch(/Missing/);
     for (const url of ["http://api.example.com", "https://api.example.com/", "api.example.com"])
-      expect(settingsProblem({ ...good, NEXT_PUBLIC_API_BASE_URL: url })).toMatch(/https/);
+      expect(check(url)).toMatch(/https/);
   });
-  it("never lets the pretend sign-in reach a real site", () => {
-    const emulator = { NEXT_PUBLIC_FIREBASE_EMULATOR: "http://127.0.0.1:9099" };
-    expect(settingsProblem({ ...good, ...emulator })).toMatch(/local work only/);
-    expect(
-      settingsProblem({
-        ...good,
-        ...emulator,
-        NEXT_PUBLIC_API_BASE_URL: "http://localhost:8000",
-      }),
-    ).toBe("");
+});
+
+describe("sign-in checks", () => {
+  it("asks for a real email and a long enough new password", () => {
+    expect(checkSignIn("signUp", " asha@example.com ", "long enough")).toEqual({});
+    expect(Object.keys(checkSignIn("signUp", "asha", "short"))).toEqual(["email", "password"]);
+    expect(checkSignIn("signIn", "asha@example.com", "short")).toEqual({}); // the server decides
+    expect(checkSignIn("signIn", "asha@example.com", "").password).toMatch(/Enter/);
   });
 });
 

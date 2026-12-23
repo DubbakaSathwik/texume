@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { FilesDemo, TemplateDemo } from "@/components/landing-demos";
-import { ReturnProblem } from "@/components/return-problem";
 import { SignIn } from "@/components/sign-in";
 import { FileIcon, Plus } from "@/components/icons";
 import { Thumb } from "@/components/thumb";
@@ -56,7 +55,6 @@ const pad = "px-24 py-64 web:px-56 web:py-104";
 export function Landing() {
   return (
     <div className="overflow-clip bg-cream">
-      <ReturnProblem />
       <header className="flex items-center justify-between gap-16 px-24 py-14 web:px-56 web:py-22">
         <Wordmark />
         <nav aria-label="Main" className="hidden gap-30 text-[15px] font-medium wide:flex">
@@ -66,8 +64,11 @@ export function Landing() {
             </a>
           ))}
         </nav>
-        <SignIn className="min-h-46 rounded-[10px] bg-umber px-18 text-[15px] text-ground">
-          Sign in with Google
+        <SignIn
+          start="signIn"
+          className="min-h-46 rounded-[10px] bg-umber px-18 text-[15px] text-ground"
+        >
+          Sign in
         </SignIn>
       </header>
 
@@ -129,8 +130,11 @@ export function Landing() {
             Update a project once.
             <br className="hidden web:block" /> Use it in every new resume.
           </h2>
-          <SignIn className="min-h-58 flex-none rounded-[12px] bg-ink px-28 text-[17px] text-ground">
-            Continue with Google
+          <SignIn
+            start="signUp"
+            className="min-h-58 flex-none rounded-[12px] bg-ink px-28 text-[17px] text-ground"
+          >
+            Create your account
           </SignIn>
         </section>
         <footer className="flex flex-col justify-between gap-x-60 gap-y-24 border-t-[1.5px] border-ink pt-24 text-[16px] leading-[1.55] wide:flex-row">
@@ -175,8 +179,11 @@ function Hero() {
           className="up flex flex-wrap items-center gap-x-24 gap-y-10"
           style={{ animationDelay: ".5s" }}
         >
-          <SignIn className="min-h-58 rounded-[11px] bg-gold px-28 text-[17px] text-ink">
-            Continue with Google
+          <SignIn
+            start="signUp"
+            className="min-h-58 rounded-[11px] bg-gold px-28 text-[17px] text-ink"
+          >
+            Create your account
           </SignIn>
           <a
             href="#how"

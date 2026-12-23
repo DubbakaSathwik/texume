@@ -25,7 +25,7 @@ from app.api.schemas import (
     summary,
 )
 from app.api.templates import find
-from app.core.auth import CurrentUser, StrictUser, User, limit
+from app.core.auth import CurrentUser, User, limit
 from app.core.errors import AppError, conflict, not_found
 from app.models.content import Kind, ResumeContent
 from app.repositories import Store
@@ -110,7 +110,7 @@ async def save_resume(resume_id: str, body: ResumeEditIn, user: User, store: Sto
 
 
 @router.delete("/{resume_id}", status_code=204)
-async def delete_resume(resume_id: str, user: StrictUser, store: StoreDep) -> None:
+async def delete_resume(resume_id: str, user: User, store: StoreDep) -> None:
     if not await store.resumes.delete(user, resume_id):
         raise not_found("That resume")
 

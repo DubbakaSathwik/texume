@@ -4,7 +4,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.repositories.base import Doc, connect, ping
 from app.repositories.documents import Resumes, Templates
-from app.repositories.people import Profiles, Users
+from app.repositories.people import Profiles, Sessions, Users
 from app.repositories.sections import Sections
 from app.repositories.usage import Usage
 
@@ -12,6 +12,7 @@ from app.repositories.usage import Usage
 @dataclass
 class Store:
     users: Users
+    sessions: Sessions
     profiles: Profiles
     sections: Sections
     templates: Templates
@@ -26,6 +27,7 @@ class Store:
 def open_store(db: AsyncDatabase[Doc], ai_daily_limit: int) -> Store:
     return Store(
         users=Users(db),
+        sessions=Sessions(db),
         profiles=Profiles(db),
         sections=Sections(db),
         templates=Templates(db),

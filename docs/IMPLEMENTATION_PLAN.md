@@ -17,7 +17,7 @@ Stop after each phase for the owner. Status: `done`, `todo`, or as written.
 | P1-2 Three templates and escaping | P1-1 | Compile with short, long, missing and special-character content | done |
 | P1-3 Backend skeleton: settings, errors, logging, limits, CORS, health | none | Starts, tests pass | done |
 | P1-4 Migrations, validators, indexes | P1-3 | Run twice safely on a real MongoDB | done |
-| P1-5 Firebase token checks | P1-3 | Missing, bad, expired and revoked tokens refused | done |
+| P1-5 Sign-in checks | P1-3 | Missing, bad and expired tokens refused. Firebase replaced by email and password on 23 Dec 2026 | done |
 | P1-6 Repositories and access rules | P1-4, P1-5 | User A cannot read, change or delete B's data; direct-access check works | done |
 | P1-7 Profile and section endpoints, approve and discard | P1-6 | Version rules tested | done |
 | P1-8 AI provider, daily limit, fact check | P1-6 | Works with a fake provider; real call tested once a key exists | built, real AI untested |
@@ -34,7 +34,7 @@ Foundation and tokens; shared components; six screens for web and mobile; added 
 ## Phase 3: Integration
 Sign-in, API client, every screen on real data, offline edits, wake-up handling, full journeys on web and phone.
 **Done when:** the first-visit journey works with real services and no sample data remains.
-**Status:** built and tested on the test services. Open: a real Google account (needs the Firebase project) and real AI (needs the key).
+**Status:** built and tested on the test services. Open: real AI (needs the key).
 
 ## Phase 4: Testing, security, CI/CD
 Full test suites, security review, GitHub Actions (quality, tests, security, build, deploy, check), Dependabot, weekly scan, `render.yaml`, deployment guide, final handoff.

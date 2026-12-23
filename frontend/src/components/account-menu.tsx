@@ -40,7 +40,7 @@ export function AccountMenu({ me }: { me: Me }) {
     };
   }, [open]);
 
-  const name = me.profile?.profile_name ?? me.name;
+  const name = me.profile?.profile_name ?? me.email;
   return (
     <div ref={holder} className="relative">
       <button
@@ -54,7 +54,7 @@ export function AccountMenu({ me }: { me: Me }) {
           aria-hidden
           className="inline-flex size-30 flex-none items-center justify-center rounded-full bg-mauve text-[13px]"
         >
-          {initials(me.profile?.full_name ?? me.name)}
+          {initials(me.profile?.full_name ?? me.email)}
         </span>
         <span className="max-w-140 truncate">
           <span className="sr-only">Account, </span>

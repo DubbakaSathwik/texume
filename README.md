@@ -4,7 +4,7 @@ Paste your story. Get a resume.
 
 Texume sorts a person's history into sections with AI, fills a LaTeX template from them, and exports a PDF.
 
-**Status:** The website, backend, compiler and database work together (Phase 3). Real AI, a real Google account and the live hosts have not been tried yet.
+**Status:** The website, backend, compiler and database work together (Phase 3). Real AI and the live hosts have not been tried yet.
 
 | Part | Technology | Host |
 |---|---|---|
@@ -12,14 +12,14 @@ Texume sorts a person's history into sections with AI, fills a LaTeX template fr
 | `backend/` | FastAPI, Pydantic, PyMongo Async | Render (Docker) |
 | `compiler/` | FastAPI and pdfLaTeX | Render (Docker) |
 | Data | MongoDB Atlas | Atlas Free |
-| Sign-in | Firebase Auth, Google | Firebase |
+| Sign-in | Email and password, kept in MongoDB | Backend |
 | AI | NVIDIA API | NVIDIA |
 
 ## Run it on your computer
 
 You need [Docker](https://www.docker.com/products/docker-desktop/), [Node.js](https://nodejs.org) and [uv](https://docs.astral.sh/uv/). On Windows, use WSL.
 
-Start the database, sign-in emulator and compiler:
+Start the database and compiler:
 
 ```bash
 scripts/test-services.sh start
@@ -49,7 +49,9 @@ In a second terminal, start the website, then open http://localhost:3000:
 cd frontend && npm ci && npm run dev
 ```
 
-"Continue with Google" signs in a pretend account, "asha@example.com". No Google account is used. The AI buttons need `NVIDIA_API_KEY` in `backend/.env`; everything else works without it.
+Create an account with any email and password; it stays on your computer. The AI buttons need `NVIDIA_API_KEY` in `backend/.env`; everything else works without it.
+
+The test database is emptied each time `test-services.sh` starts, so run the "Prepare the database" step again after it.
 
 Tests: see [the test report](docs/TEST_REPORT.md).
 

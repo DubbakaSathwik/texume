@@ -10,9 +10,6 @@ class Settings(BaseSettings):
     app_env: Literal["development", "test", "production"] = "development"
     mongodb_uri: SecretStr
     mongodb_db_name: str
-    firebase_project_id: str
-    firebase_service_account_json: SecretStr = SecretStr("")
-    firebase_auth_emulator_host: str = ""
     cors_allowed_origins: Annotated[list[str], NoDecode] = []
     compiler_url: str
     compiler_shared_secret: SecretStr
@@ -35,10 +32,6 @@ class Settings(BaseSettings):
         if "*" in self.cors_allowed_origins:
             raise ValueError("CORS_ALLOWED_ORIGINS must list exact addresses, not *")
         if self.app_env == "production":
-            if self.firebase_auth_emulator_host:
-                raise ValueError("The Firebase emulator accepts forged tokens; unset it")
-            if not self.firebase_service_account_json.get_secret_value():
-                raise ValueError("FIREBASE_SERVICE_ACCOUNT_JSON is required")
             if not self.cors_allowed_origins:
                 raise ValueError("CORS_ALLOWED_ORIGINS is required")
             if not self.compiler_url.startswith("https://"):

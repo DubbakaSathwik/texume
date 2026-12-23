@@ -1,4 +1,4 @@
-"""Tests use a real MongoDB, the Firebase emulator and the real compiler.
+"""Tests use a real MongoDB and the real compiler.
 
 Start them with scripts/test-services.sh. If one is missing the tests fail; they never skip.
 Only the AI provider is replaced, by replies written in each test.
@@ -9,12 +9,10 @@ import json
 import os
 import uuid
 
-import httpx
 import pytest
 from fastapi.testclient import TestClient
 from pymongo import MongoClient
 
-EMULATOR = os.environ.setdefault("FIREBASE_AUTH_EMULATOR_HOST", "127.0.0.1:9099")
 MONGO = os.environ.get("TEST_MONGODB_URI", "mongodb://127.0.0.1:27018")
 COMPILER = os.environ.get("TEST_COMPILER_URL", "http://127.0.0.1:8100")
 SECRET = "local-test-secret-local-test-secret"
@@ -53,8 +51,6 @@ def make_settings(**changes):
         "app_env": "test",
         "mongodb_uri": MONGO,
         "mongodb_db_name": "texume_test",
-        "firebase_project_id": "demo-texume",
-        "firebase_auth_emulator_host": EMULATOR,
         "cors_allowed_origins": ["http://localhost:3000"],
         "compiler_url": COMPILER,
         "compiler_shared_secret": SECRET,
@@ -109,32 +105,23 @@ def http(app):
 @pytest.fixture(autouse=True)
 def fresh_limits(app):
     app.state.limiter._hits.clear()
+    app.state.password_tries._hits.clear()
 
 
-def google_sign_in(email=None):
-    email = email or f"{uuid.uuid4().hex[:10]}@example.com"
-    claims = json.dumps({"sub": email, "email": email, "email_verified": True, "name": "Asha Rao"})
-    response = httpx.post(
-        f"http://{EMULATOR}/identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=fake",
-        json={
-            "postBody": f"id_token={claims}&providerId=google.com",
-            "requestUri": "http://localhost",
-            "returnSecureToken": True,
-        },
-    )
-    response.raise_for_status()
-    return response.json()
+PASSWORD = "a long enough password"
 
 
 class Person:
     """A signed-in user talking to the API."""
 
     def __init__(self, http, with_profile=True):
-        account = google_sign_in()
         self.http = http
-        self.uid = account["localId"]
-        self.email = account["email"]
-        self.token = account["idToken"]
+        self.email = f"{uuid.uuid4().hex[:10]}@example.com"
+        body = {"email": self.email, "password": PASSWORD}
+        response = http.post("/api/v1/auth/sign-up", json=body)
+        assert response.status_code == 201, response.text
+        self.uid = response.json()["user_id"]
+        self.token = response.json()["token"]
         if with_profile:
             self.ok("put", "/profile", json=PROFILE)
 

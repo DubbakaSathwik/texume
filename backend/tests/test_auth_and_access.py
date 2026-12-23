@@ -1,20 +1,18 @@
-import base64
-import datetime
-import json
-import time
+import hashlib
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
 
-import httpx
 import pytest
-from conftest import EMULATOR, PROFILE, Person, error, google_sign_in, make_settings
-from cryptography import x509
-from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import rsa
+from conftest import MONGO, PASSWORD, PROFILE, Person, error, make_settings
 from fastapi.testclient import TestClient
-from google.auth import crypt, jwt
 
 from app.main import create_app
 
+OPEN = {("post", "/api/v1/auth/sign-up"), ("post", "/api/v1/auth/sign-in")}
 PRIVATE = [
+    ("post", "/auth/sign-out"),
     ("get", "/me"),
     ("put", "/profile"),
     ("get", "/sections"),
@@ -43,30 +41,11 @@ PRIVATE = [
 ]
 
 
-def forged(**changes):
-    """An unsigned token, which the emulator accepts, with chosen claims."""
-
-    def part(data):
-        return base64.urlsafe_b64encode(json.dumps(data).encode()).decode().rstrip("=")
-
-    now = int(time.time())
-    claims = {
-        "iss": "https://securetoken.google.com/demo-texume",
-        "aud": "demo-texume",
-        "sub": "someone",
-        "user_id": "someone",
-        "iat": now - 10,
-        "exp": now + 3600,
-        "auth_time": now - 10,
-        **changes,
-    }
-    return f"{part({'alg': 'none', 'typ': 'JWT'})}.{part(claims)}."
-
-
 def test_list_of_private_addresses_is_complete(http):
     paths = http.get("/openapi.json").json()["paths"]
     real = {(m, p) for p, methods in paths.items() for m in methods if p.startswith("/api/")}
-    assert len(real) == len(PRIVATE)
+    assert real >= OPEN
+    assert len(real - OPEN) == len(PRIVATE)
 
 
 @pytest.mark.parametrize(("method", "path"), PRIVATE)
@@ -85,106 +64,169 @@ def test_every_private_address_needs_a_token(http, method, path):
         "Bearer nonsense",
         "Bearer a.b.c",
         "Basic abc",
-        "Bearer " + forged(aud="another-project"),
-        "Bearer " + forged(iss="https://securetoken.google.com/another-project"),
-        "Bearer " + forged(sub=""),
         "Bearer " + "x" * 9000,
     ],
-    ids=["empty", "bare", "blank", "word", "junk", "basic", "aud", "iss", "sub", "huge"],
+    ids=["empty", "bare", "blank", "word", "junk", "basic", "huge"],
 )
 def test_bad_tokens_are_refused(http, header):
     response = http.get("/api/v1/me", headers={"Authorization": header})
     assert response.status_code == 401
 
 
-@pytest.fixture(scope="module")
-def google_key():
-    """A key pair standing in for Google's, so that real signature checks run."""
-    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "test")])
-    now = datetime.datetime.now(datetime.UTC)
-    certificate = (
-        x509.CertificateBuilder()
-        .subject_name(name)
-        .issuer_name(name)
-        .public_key(key.public_key())
-        .serial_number(1)
-        .not_valid_before(now - datetime.timedelta(days=1))
-        .not_valid_after(now + datetime.timedelta(days=1))
-        .sign(key, hashes.SHA256())
-    )
-    private = key.private_bytes(
-        serialization.Encoding.PEM,
-        serialization.PrivateFormat.PKCS8,
-        serialization.NoEncryption(),
-    ).decode()
-    return private, certificate.public_bytes(serialization.Encoding.PEM).decode()
-
-
 @pytest.fixture
-def production(monkeypatch, settings, ai, google_key):
-    private, certificate = google_key
-    monkeypatch.delenv("FIREBASE_AUTH_EMULATOR_HOST")
-    monkeypatch.setattr("google.oauth2.id_token._fetch_certs", lambda *_: {"k1": certificate})
-    account = {
-        "type": "service_account",
-        "project_id": "demo-texume",
-        "private_key": private,
-        "client_email": "test@demo-texume.iam.gserviceaccount.com",
-        "token_uri": "https://oauth2.googleapis.com/token",
-    }
-    real = make_settings(
-        **PRODUCTION
-        | {
-            "mongodb_db_name": settings.mongodb_db_name,
-            "firebase_service_account_json": json.dumps(account),
-        }
-    )
+def production(settings, ai):
+    real = make_settings(**PRODUCTION | {"mongodb_db_name": settings.mongodb_db_name})
     with TestClient(create_app(real, ai)) as client:
         yield client
 
 
-PRODUCTION = {
-    "app_env": "production",
-    "firebase_auth_emulator_host": "",
-    "firebase_service_account_json": "{}",
-    "compiler_url": "https://compiler.example.com",
-}
+PRODUCTION = {"app_env": "production", "compiler_url": "https://compiler.example.com"}
 
 
-def signed(private, **changes):
-    now = int(time.time())
-    claims = {
-        "iss": "https://securetoken.google.com/demo-texume",
-        "aud": "demo-texume",
-        "sub": "signed-user",
-        "iat": now - 60,
-        "exp": now + 3600,
-        "auth_time": now - 60,
-        **changes,
-    }
-    return jwt.encode(crypt.RSASigner.from_string(private, key_id="k1"), claims).decode()
+def sign_in(http, email, password=PASSWORD, **options):
+    body = {"email": email, "password": password}
+    return http.post("/api/v1/auth/sign-in", json=body, **options)
 
 
-def test_production_checks_signature_expiry_and_project(production, google_key):
-    private = google_key[0]
-    other = rsa.generate_private_key(public_exponent=65537, key_size=2048).private_bytes(
-        serialization.Encoding.PEM,
-        serialization.PrivateFormat.PKCS8,
-        serialization.NoEncryption(),
+def sign_up(http, email="new@example.com", password=PASSWORD):
+    return http.post("/api/v1/auth/sign-up", json={"email": email, "password": password})
+
+
+def status_with(http, token):
+    return http.get("/api/v1/me", headers={"Authorization": f"Bearer {token}"}).status_code
+
+
+def test_sign_in_again_reaches_the_same_data(http, asha):
+    asha.write("projects", "### Weather Desk | | 2026")
+    response = sign_in(http, f"  {asha.email.upper()} ")
+    assert response.status_code == 200
+    assert response.json()["user_id"] == asha.uid
+    assert response.json()["token"] != asha.token
+    asha.token = response.json()["token"]
+    assert "Weather Desk" in asha.section("projects")["active"]["text"]
+
+
+def test_wrong_password_and_unknown_email_look_the_same(http, asha):
+    wrong = sign_in(http, asha.email, "not the password")
+    unknown = sign_in(http, "nobody@example.com")
+    assert wrong.status_code == unknown.status_code == 401
+    for response in (wrong, unknown):
+        assert error(response)["code"] == "wrong_sign_in"
+    assert error(wrong)["message"] == error(unknown)["message"]
+
+
+def test_one_account_per_email(http, asha, raw_db):
+    response = sign_up(http, asha.email.upper())
+    assert response.status_code == 409
+    assert error(response)["code"] == "email_taken"
+    assert raw_db.users.count_documents({"email": asha.email}) == 1
+
+
+def test_two_sign_ups_at_once_make_one_account(http, raw_db):
+    with ThreadPoolExecutor(4) as pool:
+        codes = sorted(
+            r.status_code for r in pool.map(lambda _: sign_up(http, "race@example.com"), range(4))
+        )
+    assert codes == [201, 409, 409, 409]
+    assert raw_db.users.count_documents({"email": "race@example.com"}) == 1
+
+
+@pytest.mark.parametrize(
+    ("email", "password", "field"),
+    [
+        ("nope", PASSWORD, "email"),
+        ({"$ne": ""}, PASSWORD, "email"),
+        ("a@example.com", "short", "password"),
+        ("a@example.com", "Password123", "password"),
+        ("a.long@example.com", "A.long@example.com", "password"),
+        ("a@example.com", "x" * 129, "password"),
+        ("a@example.com", {"$ne": ""}, "password"),
+    ],
+)
+def test_bad_sign_ups_are_refused(http, email, password, field):
+    response = sign_up(http, email, password)
+    assert response.status_code == 422
+    assert field in error(response)["fields"]
+    if isinstance(password, str):
+        assert password not in response.text
+
+
+def test_passwords_and_tokens_are_not_stored_readably(asha, raw_db):
+    account = raw_db.users.find_one({"_id": asha.uid})
+    assert account["password_hash"].startswith("$argon2id$")
+    assert PASSWORD not in str(account)
+    session = raw_db.sessions.find_one({"owner_uid": asha.uid})
+    assert session["_id"] == hashlib.sha256(asha.token.encode()).hexdigest()
+    assert asha.token not in str(session)
+    assert "password" not in str(asha.ok("get", "/me"))
+    assert status_with(asha.http, session["_id"]) == 401
+
+
+def test_logs_hold_no_password_email_or_token(http, caplog):
+    with caplog.at_level("DEBUG", logger="texume"):
+        person = Person(http)
+        sign_in(http, person.email, "wrong password here")
+    for secret in (PASSWORD, "wrong password here", person.email, person.token):
+        assert secret not in caplog.text
+
+
+def test_signing_out_ends_only_this_session(http, asha):
+    other = sign_in(http, asha.email).json()["token"]
+    assert asha.call("post", "/auth/sign-out").status_code == 204
+    assert status_with(http, asha.token) == 401
+    assert status_with(http, other) == 200
+
+
+def test_old_sessions_stop_working(http, asha, raw_db):
+    session = raw_db.sessions.find_one({"owner_uid": asha.uid})
+    length = session["expires_at"] - session["created_at"]
+    assert length == timedelta(days=30)
+    past = datetime.now(UTC) - timedelta(seconds=1)
+    raw_db.sessions.update_one({"_id": session["_id"]}, {"$set": {"expires_at": past}})
+    assert status_with(http, asha.token) == 401
+
+
+def test_guessing_one_password_is_stopped(http, asha, ravi):
+    codes = [
+        sign_in(http, asha.email, "guess", headers={"X-Forwarded-For": f"10.0.0.{i}"}).status_code
+        for i in range(12)
+    ]
+    assert codes == [401] * 10 + [429] * 2
+    assert sign_in(http, asha.email).status_code == 429  # even the right one, for now
+    assert sign_in(http, ravi.email).status_code == 200
+    assert status_with(http, asha.token) == 200  # and nobody is thrown out
+
+
+def test_a_right_password_clears_the_count(http, asha):
+    for _ in range(3):
+        for _ in range(5):
+            assert sign_in(http, asha.email, "guess").status_code == 401
+        assert sign_in(http, asha.email).status_code == 200
+
+
+def test_one_address_cannot_try_many_accounts(http):
+    codes = [sign_in(http, f"p{i}@example.com", "guess").status_code for i in range(31)]
+    assert codes[:30] == [401] * 30
+    assert codes[30] == 429
+
+
+def test_owner_can_set_a_new_password(http, asha, settings):
+    run = subprocess.run(
+        [sys.executable, "-m", "scripts.set_password", asha.email.upper()],
+        capture_output=True,
+        text=True,
+        env={
+            "MONGODB_URI": MONGO,
+            "MONGODB_DB_NAME": settings.mongodb_db_name,
+            "COMPILER_URL": "http://unused",
+            "COMPILER_SHARED_SECRET": "unused",
+        },
     )
-    now = int(time.time())
-
-    def status(token):
-        headers = {"Authorization": f"Bearer {token}"}
-        return production.get("/api/v1/me", headers=headers).status_code
-
-    assert status(signed(private)) == 200
-    assert status(signed(private, exp=now - 600, iat=now - 4200)) == 401
-    assert status(signed(private, aud="another-project")) == 401
-    assert status(signed(private, iss="https://evil.example")) == 401
-    assert status(signed(other.decode())) == 401
-    assert status(forged()) == 401
+    assert run.returncode == 0, run.stderr
+    password = run.stdout.split(": ")[1].strip()
+    assert status_with(http, asha.token) == 401
+    assert sign_in(http, asha.email).status_code == 401
+    assert sign_in(http, asha.email, password).status_code == 200
 
 
 def test_production_hides_the_api_description(production):
@@ -195,12 +237,10 @@ def test_production_hides_the_api_description(production):
 @pytest.mark.parametrize(
     "changes",
     [
-        {"firebase_auth_emulator_host": "localhost:9099"},
         {"cors_allowed_origins": []},
         {"cors_allowed_origins": ["*"]},
         {"compiler_url": "http://compiler"},
         {"compiler_shared_secret": "short"},
-        {"firebase_service_account_json": ""},
     ],
 )
 def test_unsafe_production_settings_stop_the_app(changes):
@@ -209,23 +249,10 @@ def test_unsafe_production_settings_stop_the_app(changes):
         make_settings(**{**PRODUCTION, **changes})
 
 
-def test_revoked_token_cannot_delete(http):
-    person = Person(http)
-    resume = person.ok("post", "/resumes", json={"template_id": "classic"})
-    response = httpx.post(
-        f"http://{EMULATOR}/identitytoolkit.googleapis.com/v1/projects/demo-texume/accounts:update",
-        headers={"Authorization": "Bearer owner"},
-        json={"localId": person.uid, "validSince": str(int(time.time()) + 60)},
-    )
-    response.raise_for_status()
-    assert person.call("delete", f"/resumes/{resume['id']}").status_code == 401
-
-
-def test_first_visit_creates_the_user(newcomer, raw_db):
+def test_a_new_account_has_no_profile(newcomer):
     me = newcomer.ok("get", "/me")
     assert me["email"] == newcomer.email
     assert me["profile"] is None
-    assert raw_db.users.find_one({"_id": newcomer.uid})["email"] == newcomer.email
 
 
 def test_profile_is_needed_first(newcomer):
@@ -326,8 +353,3 @@ def test_operators_never_reach_the_database(asha):
         {"tex": "x", "revision": 1, "owner_uid": "x"},
     ):
         assert asha.call("put", f"/resumes/{resume['id']}", json=body).status_code == 422
-
-
-def test_same_google_account_is_the_same_user():
-    first = google_sign_in("same@example.com")
-    assert google_sign_in("same@example.com")["localId"] == first["localId"]

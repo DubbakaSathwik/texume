@@ -7,7 +7,9 @@ import {
   openEditor,
   recover,
   shot,
+  signIn,
   signUp,
+  PASSWORD,
   code,
   compiled,
   expect,
@@ -15,13 +17,34 @@ import {
   test,
 } from "./helpers";
 
-test("sign-in and profile problems are explained", async ({ page }) => {
+test("sign-up and profile problems are explained", async ({ page }) => {
   await page.goto("/");
-  await fail(page, /accounts:signInWithIdp/, 503, "x");
-  await page.getByRole("button", { name: "Continue with Google" }).first().click();
-  await expect(page.getByRole("dialog")).toContainText("Google sign-in did not work.");
+  await page.getByRole("button", { name: "Create your account" }).first().click();
+  const form = page.getByRole("dialog");
+  await form.getByLabel("Email").fill("nope");
+  await form.getByLabel("Password", { exact: true }).fill("short");
+  await form.getByRole("button", { name: "Create account" }).click();
+  await expect(form.getByLabel("Email")).toBeFocused();
+  await expect(form.getByText("Enter an email address like")).toBeVisible();
+  await expect(form.getByText("Use 8 characters or more", { exact: true })).toBeVisible();
+  await shot(page, "sign-up-errors");
+  await noSidewaysScroll(page);
+
+  await form.getByLabel("Email").fill(`${Date.now()}.${Math.random()}@example.com`);
+  await form.getByLabel("Password", { exact: true }).fill("password123"); // only the server knows
+  await form.getByRole("button", { name: "Create account" }).click();
+  await expect(form.getByText("easy to guess")).toBeVisible();
+
+  await form.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await form.getByRole("button", { name: "Show password" }).click();
+  await expect(form.getByLabel("Password", { exact: true })).toHaveAttribute("type", "text");
+  await fail(page, /auth\/sign-up/, 503, "x", "The server is busy.");
+  await form.getByRole("button", { name: "Create account" }).click();
+  await expect(form.getByRole("alert")).toContainText("The server is busy.");
   await recover(page);
-  await page.getByRole("button", { name: "Try again" }).click();
+  await form.getByRole("button", { name: "Create account" }).click();
+
+  await expect(page.getByRole("heading", { name: "Create your profile" })).toBeVisible();
   await page.getByLabel("Email").fill("nope");
   await page.getByRole("button", { name: "Create profile" }).click();
   await expect(page.getByLabel("Profile name")).toBeFocused();
@@ -30,10 +53,40 @@ test("sign-in and profile problems are explained", async ({ page }) => {
   await shot(page, "profile-errors");
 });
 
+test("signing in on another device finds the same resumes", async ({ page, browser }) => {
+  const email = await signUp(page);
+  await openEditor(page);
+  const elsewhere = await browser.newContext({ viewport: page.viewportSize() });
+  const other = await elsewhere.newPage();
+  await other.goto("http://localhost:3100/");
+  await signIn(other, email, "not the password");
+  await expect(problem(other)).toContainText("The email or password is not right.");
+  await shot(other, "sign-in-wrong");
+  const form = other.getByRole("dialog");
+  await form.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await form.getByLabel("Password", { exact: true }).press("Enter");
+  await expect(other.getByRole("heading", { name: "Pick up where you left off" })).toBeVisible();
+  await elsewhere.close();
+});
+
+test("an email that has an account is led to sign in", async ({ page }) => {
+  const email = await signUp(page);
+  await page.getByRole("button", { name: /^Account/ }).click();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Create your account" }).first().click();
+  const form = page.getByRole("dialog");
+  await form.getByLabel("Email").fill(email.toUpperCase());
+  await form.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await form.getByRole("button", { name: "Create account" }).click();
+  await expect(form.getByRole("alert")).toContainText("already has an account");
+  await form.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Pick a template" })).toBeVisible();
+});
+
 test("lists that fail to load can be tried again", async ({ page }) => {
   await signUp(page);
   await expect(
-    page.getByRole("link", { name: "My details" }).filter({ visible: true }),
+    page.getByRole("link", { name: "My details", exact: true }).filter({ visible: true }),
   ).toHaveCount(1);
   await fail(page, /v1\/templates$/, 503, "x", "The server is busy.");
   await page.reload();
@@ -149,21 +202,25 @@ test("the PDF maker is waited for", async ({ page }) => {
   await compiled(page);
 });
 
-test("an expired sign-in is renewed without anyone noticing", async ({ page }) => {
-  await signUp(page);
-  let refused = 0;
-  await page.route(/v1\/templates$/, async (route) => {
-    if (route.request().method() === "GET" && !refused++)
-      return route.fulfill({
-        status: 401,
-        headers: { "access-control-allow-origin": "http://localhost:3100" },
-        json: { error: { code: "sign_in_required", message: "Please sign in again." } },
-      });
-    return route.continue();
+test("an ended session asks to sign in, and unsaved text is still there", async ({ page }) => {
+  const email = await signUp(page);
+  await openEditor(page);
+  const resume = page.url();
+  const { token } = await page.evaluate(
+    () => JSON.parse(localStorage.getItem("texume-session")!) as { token: string },
+  );
+  const ended = await page.request.post("http://localhost:8000/api/v1/auth/sign-out", {
+    headers: { Authorization: `Bearer ${token}` },
   });
-  await page.reload();
-  await expect(page.getByRole("button", { name: /^Classic/ })).toBeVisible();
-  expect(refused).toBe(2);
+  expect(ended.status()).toBe(204);
+  await code(page).click();
+  await page.keyboard.type("% typed too late");
+  await expect(page).toHaveURL(/3100\/$/);
+  await signIn(page, email);
+  await expect(page.getByRole("heading", { name: "Pick a template" })).toBeVisible();
+  await page.goto(resume);
+  await compiled(page);
+  await expect(code(page)).toContainText("% typed too late");
 });
 
 test("text typed before a crash comes back and is saved", async ({ page, context }) => {
@@ -225,9 +282,6 @@ test("the next person on this computer sees nothing of the last one", async ({ p
     ),
   ).toEqual([]);
 
-  await page.evaluate(() =>
-    localStorage.setItem("texume-emulator-email", `x${Date.now()}@example.com`),
-  );
   await signUp(page);
   await expect(page.getByRole("heading", { name: "Pick up where you left off" })).toHaveCount(0);
   await page.goto("/my-details");

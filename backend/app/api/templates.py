@@ -4,7 +4,7 @@ from fastapi import APIRouter, Query, Request, Response
 
 from app.api.deps import AI_PER_MINUTE, COMPILES_PER_MINUTE, CompilerDep, ProviderDep, StoreDep
 from app.api.schemas import TemplateDetail, TemplateEditIn, TemplateOut
-from app.core.auth import CurrentUser, StrictUser, User, limit
+from app.core.auth import CurrentUser, User, limit
 from app.core.errors import AppError, conflict, not_found
 from app.models.content import Kind
 from app.repositories import Store
@@ -133,7 +133,7 @@ async def edit_template(
 
 
 @router.delete("/{template_id}", status_code=204)
-async def delete_template(template_id: str, user: StrictUser, store: StoreDep) -> None:
+async def delete_template(template_id: str, user: User, store: StoreDep) -> None:
     """Resumes made from it keep working, because each one holds its own copy."""
     if not await store.templates.delete(user, template_id):
         raise not_found("That template")

@@ -4,7 +4,16 @@ import re
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    SecretStr,
+    ValidationInfo,
+    field_validator,
+)
 
 from app.models.content import TITLES, Flag, Kind
 from app.repositories.base import Doc
@@ -46,6 +55,38 @@ class In(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+# Refused because attackers try these first. Length does most of the work.
+COMMON = {
+    "password", "password1", "password123", "passw0rd", "12345678", "123456789", "1234567890",
+    "11111111", "00000000", "qwerty123", "qwertyuiop", "abcd1234", "iloveyou", "india123",
+    "admin123", "welcome1", "87654321", "1q2w3e4r", "asdfghjkl", "sunshine",
+}  # fmt: skip
+
+
+class SignInIn(In):
+    email: Annotated[
+        str, Tidy, Text, AfterValidator(_email), AfterValidator(str.lower), Field(max_length=320)
+    ]
+    password: Annotated[SecretStr, Field(min_length=1, max_length=128)]
+
+
+class SignUpIn(SignInIn):
+    @field_validator("password")
+    @classmethod
+    def strong_enough(cls, value: SecretStr, info: ValidationInfo) -> SecretStr:
+        password = value.get_secret_value()
+        if len(password) < 8:
+            raise ValueError("Use 8 characters or more")
+        if password.lower() in COMMON or password.lower() == info.data.get("email"):
+            raise ValueError("This password is easy to guess. Choose another")
+        return value
+
+
+class SessionOut(BaseModel):
+    token: str
+    user_id: str
+
+
 class ProfileIn(In):
     profile_name: Annotated[str, Tidy, Text, Field(min_length=1, max_length=80)]
     target_role: Annotated[str, Tidy, Text, Field(max_length=120)] = ""
@@ -66,7 +107,6 @@ class ProfileOut(BaseModel):
 
 class MeOut(BaseModel):
     email: str
-    name: str
     profile: ProfileOut | None
     ai_actions_left: int
     ai_actions_per_day: int

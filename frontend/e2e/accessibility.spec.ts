@@ -19,6 +19,9 @@ async function check(page: Page, name: string) {
 test("every screen passes the automatic accessibility rules", async ({ page }) => {
   await page.goto("/");
   await check(page, "landing");
+  await page.getByRole("button", { name: "Create your account" }).first().click();
+  await page.getByRole("button", { name: "Create account" }).click(); // shows both problems
+  await check(page, "sign-up");
   await signUp(page);
   await check(page, "templates");
   await page.goto("/create-profile");

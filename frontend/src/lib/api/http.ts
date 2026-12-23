@@ -1,5 +1,5 @@
 /** Sends requests to the backend: proof of sign-in, waking a sleeping server, clear errors. */
-import { idToken, signOutOfGoogle } from "./account";
+import { forget, session } from "./account";
 import { ApiError } from "./types";
 
 const BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
@@ -61,12 +61,13 @@ type Options = {
   file?: File;
   /** how long to wait for the answer, in milliseconds */
   wait?: number;
+  /** for signing in, when there is no session yet */
+  open?: boolean;
 };
 
-async function send(path: string, options: Options, renew: boolean): Promise<Response> {
-  const token = await idToken(renew);
-  if (!token) return new Response(null, { status: 401 });
-  const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
+async function send(path: string, options: Options, token?: string): Promise<Response> {
+  const headers: Record<string, string> = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
   if (options.json !== undefined) headers["Content-Type"] = "application/json";
   if (options.file) headers["Content-Type"] = options.file.type || "application/octet-stream";
   try {
@@ -105,12 +106,10 @@ async function failure(response: Response): Promise<ApiError> {
 export async function request(path: string, options: Options = {}): Promise<Response> {
   if (!navigator.onLine) throw offline();
   await wake();
-  let response = await send(path, options, false);
-  if (response.status === 401) response = await send(path, options, true);
-  if (response.status === 401) {
-    await signOutOfGoogle(); // unsaved text stays in the browser for the next sign-in
-    throw new ApiError(401, "sign_in_required", "Please sign in again.");
-  }
+  const token = options.open ? undefined : session()?.token;
+  if (!token && !options.open) throw new ApiError(401, "sign_in_required", "Please sign in again.");
+  const response = await send(path, options, token);
+  if (response.status === 401 && token) forget(token); // unsaved text stays for the next sign-in
   if (!response.ok) throw await failure(response);
   lastAnswer = Date.now();
   return response;

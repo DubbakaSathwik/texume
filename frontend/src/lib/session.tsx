@@ -14,6 +14,7 @@ import {
 } from "react";
 import { api, watchWaking, type Me } from "@/lib/api";
 import { openDrafts } from "./drafts";
+import { hasCode } from "./errors";
 
 type State =
   { status: "loading" } | { status: "failed"; error: unknown } | { status: "ready"; me: Me | null };
@@ -24,11 +25,8 @@ type Session = {
   refresh: () => Promise<Me | null>;
   /** Tries again after the first load failed. */
   retry: () => void;
-  signIn: () => Promise<void>;
+  signIn: (how: "signUp" | "signIn", email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
-  /** Why coming back from Google did not work */
-  returnProblem: unknown;
-  clearReturnProblem: () => void;
 };
 
 const Context = createContext<Session | null>(null);
@@ -36,34 +34,33 @@ const home = (me: Me | null) => (me?.profile ? "/templates" : "/create-profile")
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ status: "loading" });
-  const [returnProblem, setReturnProblem] = useState<unknown>(null);
   const router = useRouter();
   const busy = useRef(false); // signing in or out in this tab
 
   const refresh = useCallback(async () => {
-    const person = await api.user();
+    const person = api.user();
     if (person) openDrafts(person);
-    const me = person ? await api.me() : null;
+    const me = await api.me();
     setState({ status: "ready", me });
     return me;
   }, []);
 
   const load = useCallback(
-    () => refresh().catch((error: unknown) => setState({ status: "failed", error })),
+    () =>
+      refresh().catch((error: unknown) =>
+        setState(
+          hasCode(error, "sign_in_required")
+            ? { status: "ready", me: null } // the session ended since the last visit
+            : { status: "failed", error },
+        ),
+      ),
     [refresh],
   );
 
   useEffect(() => {
     api.wake().catch(() => {}); // a head start; requests wait for it and report problems
-    void (async () => {
-      const returned = await api.finishSignIn().catch((error: unknown) => {
-        setReturnProblem(error);
-        return false;
-      });
-      await load();
-      if (returned) router.push("/templates"); // sends newcomers on to create a profile
-    })();
-  }, [load, router]);
+    void Promise.resolve().then(load);
+  }, [load]);
 
   useEffect(() => {
     let known: string | null | undefined;
@@ -86,10 +83,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setState({ status: "loading" });
         void load();
       },
-      signIn: async () => {
+      signIn: async (how, email, password) => {
         busy.current = true;
         try {
-          await api.signIn();
+          await api[how](email, password);
           router.push(home(await refresh()));
         } finally {
           busy.current = false;
@@ -106,10 +103,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           busy.current = false;
         }
       },
-      returnProblem,
-      clearReturnProblem: () => setReturnProblem(null),
     }),
-    [state, refresh, load, router, returnProblem],
+    [state, refresh, load, router],
   );
 
   return <Context value={session}>{children}</Context>;

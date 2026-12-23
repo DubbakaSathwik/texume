@@ -20,22 +20,26 @@ IMPORT_PATH = "/api/v1/templates/import"
 
 
 class RateLimiter:
-    """Sliding one-minute window, in memory. Enough while there is one backend instance."""
+    """Sliding window, in memory. Enough while there is one backend instance."""
 
-    def __init__(self) -> None:
+    def __init__(self, window: float = 60) -> None:
+        self.window = window
         self._hits: dict[str, deque[float]] = {}
 
-    def allow(self, key: str, limit: int, window: float = 60) -> bool:
+    def allow(self, key: str, limit: int) -> bool:
         now = time.monotonic()
         if len(self._hits) > 10_000:
-            self._hits = {k: v for k, v in self._hits.items() if v and v[-1] > now - window}
+            self._hits = {k: v for k, v in self._hits.items() if v and v[-1] > now - self.window}
         hits = self._hits.setdefault(key, deque())
-        while hits and hits[0] <= now - window:
+        while hits and hits[0] <= now - self.window:
             hits.popleft()
         if len(hits) >= limit:
             return False
         hits.append(now)
         return True
+
+    def forget(self, key: str) -> None:
+        self._hits.pop(key, None)
 
 
 class _TooLarge(HTTPException):
@@ -85,9 +89,10 @@ class RequestMiddleware:
 
         headers = dict(scope["headers"])
         # Render adds the visitor's address here. It can be forged, so this is only a coarse
-        # brake; the limits that matter are per verified user (see auth.py).
+        # brake; the limits that matter are per signed-in user and per email.
         forwarded = headers.get(b"x-forwarded-for", b"").decode("latin-1").split(",")[0].strip()
         address = forwarded or (scope["client"][0] if scope.get("client") else "unknown")
+        scope["state"]["address"] = address[:64]
         limit = MAX_IMPORT_BODY if scope["path"] == IMPORT_PATH else MAX_BODY
         received = 0
 

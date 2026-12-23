@@ -10,7 +10,7 @@ Status: overview from planning. `IMPLEMENTATION_PLAN.md` has the current tasks a
 | Backend | FastAPI on Render, free Docker service | Chosen by you |
 | Compiler | Separate free Docker service on Render, no user data or database/AI keys | Proposed |
 | Database | MongoDB Atlas Free | Proposed default |
-| Sign-in | Firebase Auth, Google only | Firebase chosen by you; Google only proposed |
+| Sign-in | Email and password in MongoDB | Your decision, 23 Dec 2026 |
 | AI | NVIDIA API, called only from the backend | Chosen by you |
 | File storage | None. LaTeX code is saved, PDFs are made again when needed | Proposed default |
 | Repository | Public GitHub repository `DubbakaSathwik/texume` | Created by you |
@@ -32,14 +32,14 @@ Status: overview from planning. `IMPLEMENTATION_PLAN.md` has the current tasks a
 1. **Compiler:** LaTeX to PDF or a clear error; no shell escape; limits on time, memory, output size and file access; one compile at a time in a queue
 2. **Templates:** Classic, Centered, Banner, with special characters escaped
 3. **Database:** collections, validators, indexes, repeatable migrations
-4. **Sign-in:** Firebase token checks on every private request
+4. **Sign-in:** Session checks on every private request
 5. **Access rules:** every query limited to the signed-in user
 6. **AI sorting:** pasted text to sections, old and updated versions, nothing used until approved
 7. **AI fill:** pick sections, ask about gaps, place content in the template
 8. **AI repair and template import:** up to 3 attempts, then a safe fallback
 9. **Limits:** daily AI cap, rate limits, upload size and file type checks
 
-**You:** Firebase project with Google sign-in; NVIDIA key through a secure form.
+**You:** NVIDIA key through a secure form.
 **Done when:** backend tests pass, harmful LaTeX is blocked, one user cannot open another's data, and five sample histories sort with nothing invented.
 
 ## Phase 2: Frontend

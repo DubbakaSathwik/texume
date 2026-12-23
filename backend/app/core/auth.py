@@ -1,61 +1,57 @@
-"""The only place where Firebase tokens are checked."""
+"""Who is asking: password hashing, session tokens and the check on every private request."""
 
-import json
-import logging
+import hashlib
+import secrets
 from dataclasses import dataclass
-from typing import Annotated, Any
+from typing import Annotated
 
-import firebase_admin
-from anyio import to_thread
+from anyio import CapacityLimiter, to_thread
+from argon2 import PasswordHasher
+from argon2.exceptions import Argon2Error, InvalidHashError
 from fastapi import Depends, Request
-from firebase_admin import auth, credentials
 
-from app.core.config import Settings
 from app.core.errors import AppError
 
-log = logging.getLogger("texume.auth")
 USER_LIMIT = 120  # requests per minute
+
+# OWASP's recommended minimum for Argon2id. Render's free server is small, so no more than that.
+_hasher = PasswordHasher(time_cost=2, memory_cost=19_456, parallelism=1)
+_one_at_a_time = CapacityLimiter(1)  # hashing uses memory and all of the free plan's CPU
+# Checked when the email is unknown, so that the answer takes as long as for a known one.
+_nobody = _hasher.hash(secrets.token_urlsafe())
 
 
 @dataclass(frozen=True)
 class CurrentUser:
     uid: str
-    email: str
-    name: str
 
 
-def start_firebase(settings: Settings) -> Any:
-    options = {"projectId": settings.firebase_project_id, "httpTimeout": 10}
-    raw = settings.firebase_service_account_json.get_secret_value()
-    credential = credentials.Certificate(json.loads(raw)) if raw else None
-    # A unique name lets tests create several apps in one process.
-    return firebase_admin.initialize_app(credential, options, name=f"texume-{id(settings)}")
+async def hash_password(password: str) -> str:
+    return await to_thread.run_sync(_hasher.hash, password, limiter=_one_at_a_time)
 
 
-async def _verify(request: Request, check_revoked: bool) -> CurrentUser:
+async def password_matches(stored: str | None, password: str) -> bool:
+    def check() -> bool:
+        try:
+            return _hasher.verify(stored or _nobody, password) and stored is not None
+        except (Argon2Error, InvalidHashError):
+            return False
+
+    return await to_thread.run_sync(check, limiter=_one_at_a_time)
+
+
+def new_token() -> str:
+    return secrets.token_urlsafe(32)
+
+
+def token_id(token: str) -> str:
+    """What the database keeps. A copy of the database does not let anyone sign in."""
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def bearer(request: Request) -> str:
     scheme, _, token = request.headers.get("authorization", "").partition(" ")
-    refused = AppError(401, "sign_in_required", "Please sign in again.")
-    if scheme.lower() != "bearer" or not token.strip():
-        raise refused
-    firebase = request.app.state.firebase
-
-    def check() -> dict[str, Any]:
-        claims: dict[str, Any] = auth.verify_id_token(token.strip(), firebase, check_revoked)
-        return claims
-
-    try:
-        claims = await to_thread.run_sync(check)
-    except auth.CertificateFetchError as error:
-        raise AppError(503, "sign_in_unavailable", "Sign-in is unavailable. Try again.") from error
-    except (ValueError, firebase_admin.exceptions.FirebaseError) as error:
-        log.warning("token refused reason=%s", type(error).__name__)
-        raise refused from error
-    user = CurrentUser(
-        uid=claims["uid"], email=str(claims.get("email", "")), name=str(claims.get("name", ""))
-    )
-    if not request.app.state.limiter.allow(f"user:{user.uid}", USER_LIMIT):
-        raise too_many()
-    return user
+    return token.strip() if scheme.lower() == "bearer" else ""
 
 
 def too_many() -> AppError:
@@ -64,16 +60,16 @@ def too_many() -> AppError:
 
 
 async def current_user(request: Request) -> CurrentUser:
-    return await _verify(request, check_revoked=False)
-
-
-async def current_user_strict(request: Request) -> CurrentUser:
-    """For deleting things: also refuses tokens revoked before they expire."""
-    return await _verify(request, check_revoked=True)
+    token = bearer(request)
+    uid = await request.app.state.store.sessions.owner(token) if token else None
+    if not uid:
+        raise AppError(401, "sign_in_required", "Please sign in again.")
+    if not request.app.state.limiter.allow(f"user:{uid}", USER_LIMIT):
+        raise too_many()
+    return CurrentUser(uid)
 
 
 User = Annotated[CurrentUser, Depends(current_user)]
-StrictUser = Annotated[CurrentUser, Depends(current_user_strict)]
 
 
 def limit(request: Request, user: CurrentUser, name: str, per_minute: int) -> None:
