@@ -21,7 +21,7 @@ Routes: `/`, `/create-profile`, `/templates`, `/my-details`, `/editor`, `/ai-fil
 ## Repository layout
 
 ```
-frontend/   src/app, src/components, src/lib/api, src/lib/firebase, src/styles
+frontend/   src/app, src/screens, src/components, src/lib/api, src/lib/demo (Phase 2 only)
 backend/    app/api, app/core, app/models, app/repositories, app/services,
             app/latex_templates (classic, centered, banner), migrations, tests
 compiler/   app, tests

@@ -1,5 +1,36 @@
 # Test report
 
+## Phase 2: website, 23 Dec 2026
+Built site, in Chromium, **on the sample backend**. The real backend, Google and AI were not involved.
+
+| Suite | Result |
+|---|---|
+| Browser tests | 38 passed: 19 at 1280 px, 19 at 390 px |
+| Unit tests | 9 passed |
+| Types, lint, formatting, static build | No problems |
+| `npm audit` | 0 known vulnerabilities |
+
+- **Journeys:** sign-in to downloaded PDF; one question and skipping it; approve, compare and restore versions; compile error, AI fix, last working PDF; add, compare and remove a template; delete a resume; edit profile; sign out.
+- **Problems:** failed sign-in, load, sort and save; offline and back; leaving straight after typing; a change in another tab; missing pages; slow server.
+- **Layout:** no sideways scrolling on six screens at five widths from 360 to 1440 px.
+- **Accessibility:** axe WCAG 2.2 A and AA rules on eight views, plus keyboard checks. One rule result for the code area was reviewed and set aside, because its text takes focus and scrolls it.
+
+Found by testing, and fixed: edits stopped saving after the first compile; "My details" appeared twice on phones; the preview could not be scrolled by keyboard.
+
+**Not tested:** Safari, Firefox, real phones, screen readers, and anything needing the real backend.
+
+From `frontend/`:
+
+```bash
+npm ci && npm run build
+```
+
+```bash
+npm run check && npm test && npm run e2e
+```
+
+## Phase 1: backend and compiler
+
 Phase 1, 23 Dec 2026, on the build machine (Ubuntu 24.04, Python 3.13).
 
 | Suite | Result |

@@ -37,5 +37,10 @@
 | D-16 | A template is a preamble defining five commands | One writer serves every template, including imported ones |
 | D-17 | Compiler image on Ubuntu 24.04 | Same LaTeX version as the tests; Debian's package server was not reachable from the build machine |
 | D-18 | A separate `texume` cloud environment for development | Keeps the NVIDIA key apart from the owner's other projects |
+| D-19 | Phase 2 screens run on a sample backend in the browser, behind one interface | The screens can be judged before accounts exist; Phase 3 swaps it out |
+| D-20 | Resume pages use `?id=` addresses | A static site cannot serve unknown paths |
+| D-21 | PDF preview is drawn with PDF.js | Phone browsers do not show PDFs inside a page |
+| D-22 | Added a dark red for errors, `#9a3b22` | The design has no error colour; contrast is 6.5 on the page colour and 5.6 on cream |
+| D-23 | The landing page says AI is told to use only your text and that names, numbers and dates are checked | The design's "No" to "Will AI make things up?" promised more than can be guaranteed |
 
 Superseded: Clerk, Vite and Google Cloud Run from the first plan.

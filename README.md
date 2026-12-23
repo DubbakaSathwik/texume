@@ -4,16 +4,24 @@ Paste your story. Get a resume.
 
 Texume sorts a person's history into sections with AI, fills a LaTeX template from them, and exports a PDF.
 
-**Status:** Phase 1 (backend) is built. The AI parts have not been tested with a real AI model yet. The website is Phase 2.
+**Status:** The backend (Phase 1) and the website (Phase 2) are built but not connected yet, so the website shows sample answers. The AI parts have not been tested with a real AI model.
 
 | Part | Technology | Host |
 |---|---|---|
-| `frontend/` (not started) | Next.js static export, React, TypeScript, Tailwind | Render Static Site |
+| `frontend/` | Next.js static export, React, TypeScript, Tailwind | Render Static Site |
 | `backend/` | FastAPI, Pydantic, PyMongo Async | Render (Docker) |
 | `compiler/` | FastAPI and pdfLaTeX | Render (Docker) |
 | Data | MongoDB Atlas | Atlas Free |
 | Sign-in | Firebase Auth, Google | Firebase |
 | AI | NVIDIA API | NVIDIA |
+
+## See the website on your computer
+
+You need [Node.js](https://nodejs.org) 22 or newer. Then open http://localhost:3000:
+
+```bash
+cd frontend && npm ci && npm run dev
+```
 
 ## Run the backend on your computer
 

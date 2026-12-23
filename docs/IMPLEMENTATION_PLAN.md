@@ -29,6 +29,7 @@ Stop after each phase for the owner. Status: `done`, `todo`, or as written.
 ## Phase 2: Frontend
 Foundation and tokens; shared components; six screens for web and mobile; added controls (Certificates, Compile, "Use this version", sign out); all states; accessibility; static build.
 **Done when:** screens match `design/reference/` and the static build passes.
+**Status:** done, on sample data. Waiting for the owner to look at the screens.
 
 ## Phase 3: Integration
 Sign-in, API client, every screen on real data, offline edits, wake-up handling, full journeys on web and phone.
