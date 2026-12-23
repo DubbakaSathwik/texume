@@ -39,3 +39,4 @@ Sign-in, API client, every screen on real data, offline edits, wake-up handling,
 ## Phase 4: Testing, security, CI/CD
 Full test suites, security review, GitHub Actions (quality, tests, security, build, deploy, check), Dependabot, weekly scan, `render.yaml`, deployment guide, final handoff.
 **Done when:** checks pass on GitHub and the live link works after the owner merges.
+**Status:** files, checks and guide done. Open: the owner's merge and accounts, the live link, real AI.

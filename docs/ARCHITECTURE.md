@@ -48,7 +48,7 @@ Repository functions require the verified user and add `owner_uid` to every quer
 
 | Method and path | Purpose |
 |---|---|
-| `GET /health` (no prefix, no token) | Status and database check |
+| `GET /health` (no prefix, no token) | Status, version, database check, and whether the compiler shares our secret |
 | `POST /auth/sign-up`, `POST /auth/sign-in` (no token) | Email and password; returns a session token |
 | `POST /auth/sign-out` | Ends this session |
 | `GET /me` | Email, profile, AI actions left |
@@ -101,8 +101,11 @@ See `SECURITY.md` for sign-in, access, compiler isolation, uploads and limits.
 |---|---|---|
 | Frontend | `NEXT_PUBLIC_API_BASE_URL` | No, public by design. A build stops if it is missing or not `https` |
 | Backend | `MONGODB_URI`, `NVIDIA_API_KEY`, `COMPILER_SHARED_SECRET` | Yes |
-| Backend | `APP_ENV`, `MONGODB_DB_NAME`, `CORS_ALLOWED_ORIGINS`, `COMPILER_URL`, `AI_TEXT_MODEL`, `AI_VISION_MODEL`, `AI_DAILY_LIMIT`, `ADDRESS_REQUESTS_PER_MINUTE` | No |
+| Backend | `APP_ENV`, `MONGODB_DB_NAME`, `CORS_ALLOWED_ORIGINS`, `COMPILER_URL`, `AI_TEXT_MODEL`, `AI_VISION_MODEL`, `AI_DAILY_LIMIT`, `ADDRESS_REQUESTS_PER_MINUTE`, `MIGRATE_ON_START` | No |
 | Compiler | `COMPILER_SHARED_SECRET` | Yes |
+
+## Checks and deployment
+`.github/workflows/ci.yml` runs on every push: frontend, compiler (inside its real image), backend, browser tests at two sizes, and `security.yml`. On `main`, once all pass, it calls Render's deploy hooks with the exact commit. `scripts/check-live.mjs` then waits for that version and checks the live site. `render.yaml` describes the three services. `frontend/scripts/finish-build.mjs` adds the content policy and `version.json` to each build.
 
 ## Sleeping services
 Free Render services sleep after 15 idle minutes. The app calls the backend's `/health` when it opens, and the backend wakes the compiler. Requests wait until it answers, for up to 2 minutes. After 3 seconds the interface says "Starting the server".

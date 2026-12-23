@@ -1,11 +1,10 @@
 """Templates, AI fill, compile, repair and import, with the real compiler."""
 
 import io
-import re
-import subprocess
 
 import pytest
 from conftest import error
+from pdf import pdf_words
 from PIL import Image
 
 from app.services import render
@@ -22,11 +21,6 @@ def fill(person, resume, sections, answers=None):
     return person.call("post", f"/resumes/{resume['id']}/fill", json=body)
 
 
-def words(pdf):
-    out = subprocess.run(["pdftotext", "-layout", "-", "-"], input=pdf, capture_output=True)
-    return re.sub(r"\s+", " ", out.stdout.decode())
-
-
 def save(person, resume, tex):
     body = {"tex": tex, "revision": resume["revision"]}
     return person.ok("put", f"/resumes/{resume['id']}", json=body)
@@ -41,7 +35,7 @@ def test_whole_path_from_details_to_pdf(asha, ai):
         filled = fill(asha, resume, ["projects", "tech_stack"]).json()
         pdf = asha.ok("post", f"/resumes/{resume['id']}/compile")
         assert pdf.headers["x-page-count"] == "1"
-        text = words(pdf.content)
+        text = pdf_words(pdf.content)
         for part in ("Asha Rao", "github.com/asharao", "Weather Desk", "100% R&D", "Python, C#"):
             assert part in text
         assert filled["can_undo"]
@@ -71,7 +65,7 @@ def test_answers_are_used_and_skips_leave_no_heading(asha, ai):
     }
     ai.will_say()
     fill(asha, resume, ["experience", "education"], answers).raise_for_status()
-    text = words(asha.ok("post", f"/resumes/{resume['id']}/compile").content)
+    text = pdf_words(asha.ok("post", f"/resumes/{resume['id']}/compile").content)
     assert "June 2026" in text
     assert "Certificates" in text
     assert "Python basics, Campus Lab" in text
@@ -141,7 +135,7 @@ def test_edit_compile_error_and_last_working_version(asha):
     assert details["has_working_version"]
     assert asha.ok("get", one)["compile_status"] == "failed"
     old = asha.ok("post", f"{one}/compile", params={"version": "last_working"})
-    assert "Asha Rao" in words(old.content)
+    assert "Asha Rao" in pdf_words(old.content)
 
 
 def test_stale_edit_is_refused(asha):
@@ -237,14 +231,14 @@ def test_import_makes_a_usable_template(asha, ai, kind):
     template = response.json()
     assert template["section_order"] == ["education", "projects"]
     assert ai.calls[0]["image_url"].startswith("data:image/jpeg;base64,")
-    assert "Asha Rao" in words(asha.ok("get", f"/templates/{template['id']}/preview").content)
+    assert "Asha Rao" in pdf_words(asha.ok("get", f"/templates/{template['id']}/preview").content)
 
     asha.write("projects", "### Weather Desk")
     asha.write("education", "### B.E. Computer Science")
     resume = new_resume(asha, template["id"])
     fill(asha, resume, ["projects", "education"]).raise_for_status()
     asha.ok("delete", f"/templates/{template['id']}")
-    text = words(asha.ok("post", f"/resumes/{resume['id']}/compile").content)
+    text = pdf_words(asha.ok("post", f"/resumes/{resume['id']}/compile").content)
     assert text.index("Education") < text.index("Projects")
 
 

@@ -4,7 +4,7 @@ Paste your story. Get a resume.
 
 Texume sorts a person's history into sections with AI, fills a LaTeX template from them, and exports a PDF.
 
-**Status:** The website, backend, compiler and database work together (Phase 3). Real AI and the live hosts have not been tried yet.
+**Status:** Built, tested and ready to put online (Phase 4). Real AI and the live hosts have not been tried yet. To go live, follow [the deployment guide](docs/DEPLOYMENT.md).
 
 | Part | Technology | Host |
 |---|---|---|
@@ -56,4 +56,4 @@ The test database is emptied each time `test-services.sh` starts, so run the "Pr
 Tests: see [the test report](docs/TEST_REPORT.md).
 
 ## Documents
-[State](docs/PROJECT_STATE.md), [spec](docs/PROJECT_SPEC.md), [features](docs/FEATURE_MATRIX.md), [architecture](docs/ARCHITECTURE.md), [database](docs/DATABASE.md), [security](docs/SECURITY.md), [tests](docs/TEST_REPORT.md), [tasks](docs/IMPLEMENTATION_PLAN.md), [decisions](docs/DECISIONS.md), [handoffs](docs/handoffs/).
+[Deployment](docs/DEPLOYMENT.md), [state](docs/PROJECT_STATE.md), [spec](docs/PROJECT_SPEC.md), [features](docs/FEATURE_MATRIX.md), [architecture](docs/ARCHITECTURE.md), [database](docs/DATABASE.md), [security](docs/SECURITY.md), [tests](docs/TEST_REPORT.md), [tasks](docs/IMPLEMENTATION_PLAN.md), [decisions](docs/DECISIONS.md), [handoffs](docs/handoffs/).

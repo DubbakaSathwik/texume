@@ -14,7 +14,7 @@
 - **There is no "forgot password".** The owner can give a person a new password with `scripts/set_password.py` (below). They cannot change it in the app yet.
 - Signing up shows whether an email already has an account.
 - Somebody who knows an email can block new sign-ins to it for 15 minutes with wrong tries. People already signed in are not affected.
-- The token is in local storage, so harmful script on the site could read it. User text is never shown as HTML, and Phase 4 adds a content policy.
+- The token is in local storage, so harmful script on the site could read it. User text is never shown as HTML, and the content policy below blocks foreign scripts.
 
 To set a new password, with `backend/.env` pointing at the right database, run this from `backend/`. Confirm first that the person really owns the email:
 
@@ -27,6 +27,8 @@ Only `backend/app/repositories/` touches MongoDB, and an automated test enforces
 
 ## In the browser
 - Unsaved resume text is kept in this browser's local storage, under the person's ID. Signing out removes it, and so does somebody else signing in. Anyone using the same browser profile while signed in can read it.
+- Every page has a content policy: only this site's own scripts run, and the page can only contact this site and our backend. Styles may be inline, because the code editor needs that. A browser test injects a script and a foreign request, and both are blocked.
+- Other sites cannot show Texume inside a frame.
 - The frontend holds only one public setting, the backend's address.
 
 ## Untrusted LaTeX
@@ -48,7 +50,7 @@ The type is decided from the file's first bytes: PNG, JPG or PDF, up to 8 MB. Fi
 - The key stays on the backend. User text is marked as data, and the model has no tools.
 - Code checks AI output for names, numbers, dates and skills that are not in the user's text, and for lines that were lost. Both are shown to the user.
 - **Limits of the check:** an invented lowercase word inside a bullet point, or a changed meaning that uses the same words, can pass. This is why the user approves the text.
-- Resume text is sent to NVIDIA. The app needs a privacy note before launch.
+- Resume text is sent to NVIDIA. The app says so next to the paste button and on the landing page. This is a short notice, not a full privacy policy.
 
 ## Other protections
 CORS limited to the site. Size limits on every request. Security headers. Error messages without internal details. Logs without user text, tokens or keys.
@@ -68,9 +70,16 @@ Limits per minute are held in memory, so they reset when the service restarts.
 
 | Finding | Why accepted | Review |
 |---|---|---|
-| Pillow 13.0.0, CVE-2026-137940, no fix yet | A crash in `ImageMath` using a crafted TIFF. Texume does not use `ImageMath` or accept TIFF | When Phase 4 starts |
+| Pillow 13.0.0, CVE-2026-137940, no fix yet | A crash in `ImageMath` using a crafted TIFF. Texume does not use `ImageMath` or accept TIFF | Checked again on 23 Dec 2026, still no fix. The weekly scan checks everything else; look at this one monthly |
 
 Pillow 12 had four further findings, so version 13 is used.
 
+## Automatic checks
+On every push and every Monday: CodeQL for Python, TypeScript and the workflows; known problems in packages; keys anywhere in the Git history. Any finding stops the deployment. Dependabot proposes updates, at least 7 days after their release.
+
+Accepted: one line in the compiler's tests that looks like a key but is a made-up password (`.gitleaksignore`).
+
+Workflows use pinned versions of outside actions and read-only access, except that CodeQL may write its results. Deploy hooks are GitHub secrets, used only by the deploy job on `main`.
+
 ## Not done yet
-Code scanning, secret scanning and scheduled checks (Phase 4). No outside person has tested the security. "Delete my data" is needed before opening to the public.
+No outside person has tested the security. "Delete my data" is needed before opening to the public.

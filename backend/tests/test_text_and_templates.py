@@ -1,11 +1,11 @@
 """Escaping, Markdown, fact checks and the three templates, compiled by the real compiler."""
 
 import re
-import subprocess
 
 import httpx
 import pytest
 from conftest import COMPILER, SECRET
+from pdf import pdf_words
 
 from app.models.content import Entry, Header, Kind, ResumeContent, SectionContent
 from app.services import facts, render
@@ -13,15 +13,12 @@ from app.services.latex_text import _EXTRA, clean, escape, safe_url
 from app.services.markdown import is_structured, parse, to_markdown
 
 
-def compile_pdf(tex, tmp_path):
+def compile_pdf(tex):
     response = httpx.post(
         f"{COMPILER}/compile", json={"tex": tex}, headers={"X-Compiler-Secret": SECRET}, timeout=60
     )
     assert response.status_code == 200, response.text
-    path = tmp_path / "out.pdf"
-    path.write_bytes(response.content)
-    text = subprocess.run(["pdftotext", "-layout", str(path), "-"], capture_output=True, text=True)
-    return re.sub(r"\s+", " ", text.stdout), int(response.headers["x-page-count"])
+    return pdf_words(response.content), int(response.headers["x-page-count"])
 
 
 NASTY = [
@@ -75,10 +72,10 @@ def partial_content():
 @pytest.mark.parametrize(
     "sections", [list, long_content, nasty_content, partial_content], ids=lambda f: f.__name__
 )
-def test_templates_compile_with_any_content(template, header, sections, tmp_path):
+def test_templates_compile_with_any_content(template, header, sections):
     content = ResumeContent(header=HEADERS[header], sections=sections())
     tex = render.render(render.BUILT_IN[template].preamble, content)
-    text, pages = compile_pdf(tex, tmp_path)
+    text, pages = compile_pdf(tex)
     assert content.header.name in text
     if sections is long_content:
         assert pages > 1
@@ -91,9 +88,9 @@ def test_templates_compile_with_any_content(template, header, sections, tmp_path
 
 
 @pytest.mark.parametrize("template", list(render.BUILT_IN))
-def test_sample_is_one_page_in_reading_order(template, tmp_path):
+def test_sample_is_one_page_in_reading_order(template):
     tex = render.render(render.BUILT_IN[template].preamble, render.SAMPLE)
-    text, pages = compile_pdf(tex, tmp_path)
+    text, pages = compile_pdf(tex)
     assert pages == 1
     expected = [
         "Asha Rao",
@@ -110,14 +107,14 @@ def test_sample_is_one_page_in_reading_order(template, tmp_path):
     assert places == sorted(places)
 
 
-def test_every_supported_letter_prints(tmp_path):
+def test_every_supported_letter_prints():
     letters = "".join(sorted(_EXTRA)) + "".join(chr(c) for c in range(0xA1, 0x100) if c != 0xAD)
     assert clean(letters)[1] == set()
     content = ResumeContent(
         header=Header(name="x"),
         sections=[SectionContent(kind=Kind.hobbies, items=[letters[:100], letters[100:]])],
     )
-    compile_pdf(render.render(render.BUILT_IN["classic"].preamble, content), tmp_path)
+    compile_pdf(render.render(render.BUILT_IN["classic"].preamble, content))
 
 
 def test_unprintable_letters_are_reported_not_hidden():

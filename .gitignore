@@ -1,6 +1,7 @@
 .env
 .env.*
 !.env.example
+!frontend/.env.development
 *service-account*.json
 node_modules/
 .next/
@@ -21,3 +22,6 @@ test-results/
 *.out
 *.synctex.gz
 .DS_Store
+
+# Database copies hold personal data
+backups/

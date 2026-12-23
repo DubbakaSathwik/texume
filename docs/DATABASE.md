@@ -33,10 +33,10 @@ uv run python -m migrations.run --dry-run
 uv run python -m migrations.run
 ```
 
-Running again is harmless. Migrations never run by themselves when the app starts. Add new ones as `m0002_...py`; do not edit old ones once they have run in production.
+Running again is harmless. On the live site (`MIGRATE_ON_START=true`), new migrations run before the API starts. Locally, run them by hand. Add new ones as `m0002_...py`; do not edit old ones once they have run in production.
 
 ## Backups
-Atlas Free has no automatic backups. The backup steps will be in the Phase 4 deployment guide.
+Atlas Free has no automatic backups. See "Back up" in [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Size
 Limits: 50 resumes and 20 templates per user, 100,000 characters of LaTeX, 20,000 per section. The heaviest possible user would hold about 25 MB, but normal use is far smaller. Atlas Free gives about 512 MB.

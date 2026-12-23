@@ -49,5 +49,11 @@
 | D-28 | Accounts and sessions are kept in MongoDB, with Argon2id | Owner: "we will use only mongodb". No outside sign-in service to set up |
 | D-29 | Session token sent in a header, not a cookie | The site and backend have different `onrender.com` addresses, and browsers increasingly block cookies between sites |
 | D-30 | Migration `m0001` was changed instead of adding a second one | It has only ever run on throwaway databases |
+| D-31 | GitHub triggers Render through deploy hooks; Render's own automatic deploy is off | Only a commit that passed every check goes live, and the exact commit is named |
+| D-32 | The live API runs new migrations before it starts | Render's free plan has no separate step for them. A failed migration stops the new version |
+| D-33 | The content policy is written into each page at build time | Every page has different inline scripts; each is allowed by its fingerprint instead of allowing all |
+| D-34 | `/health` reports the version and whether the compiler shares our secret | The deploy step can prove what is live, and setup mistakes become visible |
+| D-35 | The code scan stops the build when it finds anything | GitHub otherwise shows it as passed |
+| D-36 | Services run in Singapore | A default. Change it in `render.yaml` before the first setup, because Render cannot move a service |
 
 Superseded: Firebase, Clerk, Vite and Google Cloud Run from the first plan.
