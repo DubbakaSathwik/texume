@@ -30,7 +30,15 @@ jobs:
           config: |
             paths-ignore: [design]
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
-        with: { category: "${{ matrix.language }}" }
+        with:
+          category: ${{ matrix.language }}
+          output: results
+      - name: Stop if anything was found
+        run: |
+          jq -r '.runs[].results[] | select((.suppressions // []) == [])
+            | "\(.ruleId) \(.locations[0].physicalLocation | "\(.artifactLocation.uri):\(.region.startLine)")"' \
+            results/*.sarif | tee found.txt
+          test ! -s found.txt
 
   packages:
     runs-on: ubuntu-24.04

@@ -29,7 +29,7 @@ const QUESTIONS = [
   ],
   [
     "Where does my text go?",
-    "Your account and resumes are saved in Texume's database, and only you can open them. When you use an AI button, the text or picture it works on is sent to NVIDIA's AI service. Leave out anything you do not want to share, such as ID numbers.",
+    "Your account and resumes are saved in Texume's database, and no other user can open them. When you use an AI button, the text or picture it works on is sent to NVIDIA's AI service. Leave out anything you do not want to share, such as ID numbers.",
   ],
   [
     "Can I bring my own template?",
