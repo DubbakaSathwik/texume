@@ -1,4 +1,4 @@
-"""Talks to the separate LaTeX compiler service."""
+"""Talks to the LaTeX compiler, a separate program next to the API."""
 
 import time
 from dataclasses import dataclass, field

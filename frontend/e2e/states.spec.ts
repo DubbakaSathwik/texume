@@ -209,7 +209,7 @@ test("an ended session asks to sign in, and unsaved text is still there", async 
   const { token } = await page.evaluate(
     () => JSON.parse(localStorage.getItem("texume-session")!) as { token: string },
   );
-  const ended = await page.request.post("http://localhost:8000/api/v1/auth/sign-out", {
+  const ended = await page.request.post("/api/v1/auth/sign-out", {
     headers: { Authorization: `Bearer ${token}` },
   });
   expect(ended.status()).toBe(204);

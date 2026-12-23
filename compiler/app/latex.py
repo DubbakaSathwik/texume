@@ -11,7 +11,7 @@ from pathlib import Path
 
 CPU_SECONDS = 15
 WALL_SECONDS = 60  # generous, because Render's free plan gives 0.1 CPU
-MEMORY_BYTES = 400 * 1024 * 1024
+MEMORY_BYTES = 250 * 1024 * 1024  # the API shares the 512 MB of Render's free plan
 MAX_FILE_BYTES = 10 * 1024 * 1024
 MAX_PROCESSES = 64
 MAX_ERRORS = 5
@@ -74,6 +74,8 @@ def parse_errors(log: str) -> list[LatexError]:
 async def _run_once(folder: Path) -> bool:
     """Runs one pass. Returns False when the time limit was reached."""
     command = [
+        "nice",  # the API shares this processor and should stay quick
+        "-n10",
         "prlimit",
         f"--cpu={CPU_SECONDS}",
         f"--as={MEMORY_BYTES}",

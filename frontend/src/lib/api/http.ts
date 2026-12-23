@@ -2,7 +2,8 @@
 import { forget, session } from "./account";
 import { ApiError } from "./types";
 
-const BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
+const SETTING = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
+const BASE = SETTING === "same-origin" ? "" : SETTING;
 const AWAKE_FOR = 10 * 60_000; // Render puts free services to sleep after 15 quiet minutes
 const WAKE_LIMIT = 120_000;
 

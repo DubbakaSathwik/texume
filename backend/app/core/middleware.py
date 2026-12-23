@@ -11,12 +11,17 @@ from starlette.exceptions import HTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core import errors
+from app.core.site import is_site, site_headers
 
 log = logging.getLogger("texume")
 
 MAX_BODY = 1_000_000
 MAX_IMPORT_BODY = 8_000_000
 IMPORT_PATH = "/api/v1/templates/import"
+API_HEADERS = [
+    (b"cache-control", b"no-store"),
+    (b"content-security-policy", b"default-src 'none'; frame-ancestors 'none'"),
+]
 
 
 class RateLimiter:
@@ -50,15 +55,20 @@ class _TooLarge(HTTPException):
 
 
 class RequestMiddleware:
-    def __init__(self, app: ASGIApp, limiter: RateLimiter, per_minute: int) -> None:
+    def __init__(
+        self, app: ASGIApp, limiter: RateLimiter, per_minute: int, has_site: bool = False
+    ) -> None:
         self.app = app
         self.limiter = limiter
         self.per_minute = per_minute
+        self.has_site = has_site
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        path = scope["path"]
+        show_site = self.has_site and is_site(path)
         request_id = uuid.uuid4().hex[:16]
         scope.setdefault("state", {})["request_id"] = request_id
         started = time.monotonic()
@@ -73,9 +83,8 @@ class RequestMiddleware:
                     (b"x-request-id", request_id.encode()),
                     (b"x-content-type-options", b"nosniff"),
                     (b"referrer-policy", b"no-referrer"),
-                    (b"cache-control", b"no-store"),
-                    (b"content-security-policy", b"default-src 'none'; frame-ancestors 'none'"),
                     (b"strict-transport-security", b"max-age=31536000"),
+                    *(site_headers(path) if show_site else API_HEADERS),
                 ]
             await send(message)
 
@@ -107,7 +116,8 @@ class RequestMiddleware:
 
         length = headers.get(b"content-length", b"0")
         try:
-            if not self.limiter.allow(f"ip:{address[:64]}", self.per_minute):
+            # The site's own files are cheap, and one page needs many of them.
+            if not show_site and not self.limiter.allow(f"ip:{address[:64]}", self.per_minute):
                 await fail(429, "too_many_requests", "Too many requests. Wait a minute.")
             elif not length.isdigit() or int(length) > limit:
                 await fail(413, "too_large", "That is too large to send.")

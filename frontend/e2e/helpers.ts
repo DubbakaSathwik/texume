@@ -47,7 +47,6 @@ export async function fail(page: Page, path: RegExp, status: number, code: strin
       ? route.fallback()
       : route.fulfill({
           status,
-          headers: { "access-control-allow-origin": "http://localhost:3100" },
           json: { error: { code, message, request_id: "test" } },
         }),
   );

@@ -38,6 +38,7 @@ describe("build settings", () => {
     const check = (url?: string) => settingsProblem({ NEXT_PUBLIC_API_BASE_URL: url });
     expect(check("https://api.example.com")).toBe("");
     expect(check("http://localhost:8000")).toBe("");
+    expect(check("same-origin")).toBe("");
     expect(check()).toMatch(/Missing/);
     for (const url of ["http://api.example.com", "https://api.example.com/", "api.example.com"])
       expect(check(url)).toMatch(/https/);

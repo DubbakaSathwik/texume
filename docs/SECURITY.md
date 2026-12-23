@@ -32,7 +32,7 @@ Only `backend/app/repositories/` touches MongoDB, and an automated test enforces
 - The frontend holds only one public setting, the backend's address.
 
 ## Untrusted LaTeX
-The compiler is a separate service with no database or AI keys. LaTeX runs:
+The compiler is a separate program, started without any database or AI keys, inside the same container as the API. LaTeX runs:
 - as a separate weak user (10001) with no privileges
 - with an empty environment and in a folder deleted afterwards
 - without shell commands, and with limits on CPU, time, memory, file size and processes
@@ -41,7 +41,9 @@ The compiler is a separate service with no database or AI keys. LaTeX runs:
 
 **What remains:** LaTeX can still read files that every user on that machine can read, such as `/etc/passwd` and installed TeX files. Nothing private is among them. The service itself runs as root inside its container so that it can switch users.
 
-On Render's free plan the compiler has a public address. It checks the shared secret before reading a request.
+The compiler listens only inside the container and also checks a secret that is new at every start.
+
+**Accepted when the services were combined:** the API, which holds the keys, now runs in the same container, as its own user (10002). `scripts/test-image.sh` checks on every push that LaTeX's user cannot read the other programs' environment or folders. Before, a separate container was one more wall: a flaw in Linux itself, or in the compiler program, which runs as root, could now reach the keys.
 
 ## Uploads
 The type is decided from the file's first bytes: PNG, JPG or PDF, up to 8 MB. Files are opened in a short separate process with an empty environment and limits. They are never saved.
@@ -53,7 +55,7 @@ The type is decided from the file's first bytes: PNG, JPG or PDF, up to 8 MB. Fi
 - Resume text is sent to NVIDIA. The app says so next to the paste button and on the landing page. This is a short notice, not a full privacy policy.
 
 ## Other protections
-CORS limited to the site. Size limits on every request. Security headers. Error messages without internal details. Logs without user text, tokens or keys.
+Other sites cannot call the API from a browser. Size limits on every request. Security headers. Error messages without internal details. Logs without user text, tokens or keys.
 
 | Limit | Value |
 |---|---|
