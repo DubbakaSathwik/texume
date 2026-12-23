@@ -6,7 +6,7 @@ from app.core.config import Settings
 from app.main import create_app
 
 settings = Settings(
-    _env_file=None,  # type: ignore[call-arg]
+    _env_file=None,
     app_env="test",
     mongodb_uri="mongodb://unused",
     mongodb_db_name="unused",

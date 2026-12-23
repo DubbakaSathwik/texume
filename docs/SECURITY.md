@@ -16,7 +16,7 @@
 - Somebody who knows an email can block new sign-ins to it for 15 minutes with wrong tries. People already signed in are not affected.
 - The token is in local storage, so harmful script on the site could read it. User text is never shown as HTML, and the content policy below blocks foreign scripts.
 
-To set a new password, with `backend/.env` pointing at the right database, run this from `backend/`. Confirm first that the person really owns the email:
+To set a new password, with `backend/.env` pointing at the right database, run this from `backend/`. It asks for the new password without showing it. Confirm first that the person really owns the email:
 
 ```bash
 uv run python -m scripts.set_password name@example.com
@@ -77,7 +77,11 @@ Pillow 12 had four further findings, so version 13 is used.
 ## Automatic checks
 On every push and every Monday: CodeQL for Python, TypeScript and the workflows; known problems in packages; keys anywhere in the Git history. Any finding stops the deployment. Dependabot proposes updates, at least 7 days after their release.
 
-Accepted: one line in the compiler's tests that looks like a key but is a made-up password (`.gitleaksignore`).
+Accepted after review:
+- `.gitleaksignore`: one line in the compiler's tests that looks like a key but is a made-up password.
+- `.github/code-scan-accepted.txt`: `js/xss-through-dom` in `templates.tsx`. The person's own picture is shown to them through an image tag, which cannot run code.
+
+The first scan also led to three small changes: the new-password script no longer shows the password, an ID is cleaned before it is logged, and a text pattern was simplified. None of the three could be abused as far as we tested.
 
 Workflows use pinned versions of outside actions and read-only access, except that CodeQL may write its results. Deploy hooks are GitHub secrets, used only by the deploy job on `main`.
 

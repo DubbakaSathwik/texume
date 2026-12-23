@@ -37,8 +37,12 @@ jobs:
         run: |
           jq -r '.runs[].results[] | select((.suppressions // []) == [])
             | "\(.ruleId) \(.locations[0].physicalLocation | "\(.artifactLocation.uri):\(.region.startLine)")"' \
-            results/*.sarif | tee found.txt
-          test ! -s found.txt
+            results/*.sarif > all.txt
+          # Reviewed findings are listed as "rule file". The reasons are in docs/SECURITY.md.
+          while read -r found; do
+            grep -qxF "${found%:*}" .github/code-scan-accepted.txt || echo "$found"
+          done < all.txt | tee new.txt
+          test ! -s new.txt
 
   packages:
     runs-on: ubuntu-24.04

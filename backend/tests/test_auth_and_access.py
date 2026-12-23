@@ -210,9 +210,11 @@ def test_one_address_cannot_try_many_accounts(http):
     assert codes[30] == 429
 
 
-def test_owner_can_set_a_new_password(http, asha, settings):
+@pytest.mark.parametrize(("password", "accepted"), [("a brand new one", True), ("12345678", False)])
+def test_owner_can_set_a_new_password(http, asha, settings, password, accepted):
     run = subprocess.run(
         [sys.executable, "-m", "scripts.set_password", asha.email.upper()],
+        input=password + "\n",
         capture_output=True,
         text=True,
         env={
@@ -222,8 +224,12 @@ def test_owner_can_set_a_new_password(http, asha, settings):
             "COMPILER_SHARED_SECRET": "unused",
         },
     )
+    assert password not in run.stdout + run.stderr
+    if not accepted:
+        assert run.returncode == 1
+        assert sign_in(http, asha.email).status_code == 200
+        return
     assert run.returncode == 0, run.stderr
-    password = run.stdout.split(": ")[1].strip()
     assert status_with(http, asha.token) == 401
     assert sign_in(http, asha.email).status_code == 401
     assert sign_in(http, asha.email, password).status_code == 200

@@ -1,0 +1,1 @@
+js/xss-through-dom frontend/src/screens/templates.tsx

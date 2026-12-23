@@ -40,7 +40,7 @@ select = ["E", "F", "I", "B", "UP", "S", "ASYNC"]
 
 [tool.mypy]
 strict = true
-files = ["app", "migrations"]
+files = ["app", "migrations", "scripts"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]

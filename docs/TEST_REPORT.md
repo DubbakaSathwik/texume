@@ -1,5 +1,20 @@
 # Test report
 
+## Phase 4: checks on GitHub, 23 Dec 2026
+Every push now runs all of this on GitHub. Real services, except NVIDIA, which is replaced by prepared answers.
+
+| Suite | Result |
+|---|---|
+| Backend | 208 passed, 10 real-AI tests not run |
+| Compiler, inside its real image | 33 passed |
+| Browser tests | 56 passed: 28 at 1280 px, 28 at 390 px |
+| Website unit tests | 11 passed |
+| Types, lint, formatting, builds, packages, secrets, code scan | Clean, apart from the findings accepted in `SECURITY.md` |
+
+New: the content policy blocks foreign scripts and requests, and never blocks the site itself; the API prepares an empty database; `/health` notices a wrong compiler secret; backup and restore; the live-site check against a local copy.
+
+**Not tested:** real AI, Render, Atlas, the deploy job, Safari, Firefox, real phones, screen readers, and many users at once.
+
 ## Phase 3: everything together, 23 Dec 2026
 Built site in Chromium, with the real backend, compiler and MongoDB 8.0. **Only NVIDIA was replaced, by a small server with prepared answers** (`frontend/e2e/fake-ai.mjs`). It shows that the parts are joined, not how good the AI is.
 
@@ -93,10 +108,10 @@ scripts/test-services.sh start
 cd backend && uv sync && uv run pytest
 ```
 
-The compiler tests need Linux, root and TeX Live:
+The compiler tests run inside its image, which `test-services.sh` builds:
 
 ```bash
-cd compiler && uv sync && uv run pytest
+scripts/test-compiler.sh
 ```
 
 Real-AI tests, from `backend/`, with a key in the environment:

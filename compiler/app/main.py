@@ -84,9 +84,10 @@ def create_app(secret: str | None = None) -> FastAPI:
                 seconds = time.monotonic() - started
         finally:
             app.state.waiting -= 1
-        # Never log the document itself.
+        # Never log the document itself. An ID with line breaks could fake log entries.
+        request_id = x_request_id.replace("\r", "").replace("\n", "")
         ok = result.pdf is not None
-        log.info("compile request=%r ok=%s seconds=%.2f", x_request_id, ok, seconds)
+        log.info("compile request=%s ok=%s seconds=%.2f", request_id, ok, seconds)
         if result.pdf is None:
             code = "timeout" if result.timed_out else "latex_error"
             errors = [{"message": e.message, "line": e.line} for e in result.errors]

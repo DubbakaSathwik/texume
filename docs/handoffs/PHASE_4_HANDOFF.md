@@ -18,12 +18,27 @@ Phase 4, on branch `phase-4-deployment`. Date: 23 Dec 2026 (UTC). `main` still h
 - **Guide:** `docs/DEPLOYMENT.md`
 
 ## C and D. Verified, with results
-RESULTS
+On GitHub's machines and on the build machine:
+
+| Suite | Result |
+|---|---|
+| Backend, with real MongoDB and the real compiler | 208 passed, 10 real-AI tests not run |
+| Compiler, inside its real image | 33 passed |
+| Browser tests | 56 passed: 28 at 1280 px, 28 at 390 px |
+| Website unit tests | 11 passed |
+| Types, lint, formatting, builds, package check, secret scan, code scan | Clean, apart from the accepted findings below |
+
+On the build machine only:
+- The production API image started in production mode with 512 MB of memory and prepared an empty database.
+- `check-live.mjs` passed all 12 checks that apply to a local copy, and gave up correctly when told to wait for a version that was not there. Four more checks run only on `https`, so they have not run yet.
+- A backup was saved and restored into a new database with the same collections and indexes. Restoring over the original was refused.
+
+**GitHub found problems that the build machine had hidden,** now fixed: a settings file missing from Git, so a fresh copy could not build; and tests that needed a tool other machines lack.
 
 ## E. Security review
 - **Content policy tested in the browser:** an injected script and a request to another site were both blocked. Every browser test also fails if the policy blocks something the site needs.
 - **Secret scan of the whole Git history:** one match, a made-up password in the compiler's tests. Reviewed and exempted by its exact line.
-- **Code scan:** its default is to pass even with findings. It now stops the build.
+- **Code scan:** its default is to pass even with findings, which hid four. It now stops the build. Three were fixed and one accepted; see `docs/SECURITY.md`.
 - **Packages:** no known problems, except the accepted Pillow finding, which still has no fix.
 - **Workflows:** outside actions are pinned to exact versions, permissions are read-only, and only the deploy job on `main` can use the hooks.
 - Still accepted: see "Known limits" in `docs/SECURITY.md`.

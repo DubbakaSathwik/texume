@@ -89,7 +89,8 @@ def not_placed(source: str, output: str) -> list[str]:
     """Pasted lines whose words mostly do not appear anywhere in the result."""
     known = _source_words(output)
     lost: list[str] = []
-    for line in re.split(r"\n+|(?<=[a-z0-9)][.!?])\s+(?=[A-Z])", source):
+    rows = (" ".join(row.split()) for row in source.splitlines())
+    for line in (part for row in rows for part in re.split(r"(?<=[a-z0-9)][.!?]) (?=[A-Z])", row)):
         words = [w for w in _words(line) if len(w) > 2 and _normal(w) not in _STOP]
         if not words:
             continue
