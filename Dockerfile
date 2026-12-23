@@ -3,7 +3,7 @@
 #   docker build -t texume .
 #   docker build -t texume-compiler --target compiler .   (the compiler alone, for tests)
 
-FROM node:22-bookworm-slim AS site
+FROM node:25-bookworm-slim AS site
 WORKDIR /site
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
