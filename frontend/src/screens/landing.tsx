@@ -144,7 +144,7 @@ export function Landing() {
         <footer className="flex flex-col justify-between gap-x-60 gap-y-24 border-t-[1.5px] border-ink pt-24 text-[16px] leading-[1.55] wide:flex-row">
           <div>
             <Wordmark className="block pb-10" />
-            Designed and built by Sahithi, CSIT student in Hyderabad.
+            Designed and built by Dubbaka Sathwik, CSIT student in Hyderabad.
           </div>
           <nav aria-label="Footer" className="flex flex-wrap gap-x-28 font-medium">
             {LINKS.map(([href, text]) => (

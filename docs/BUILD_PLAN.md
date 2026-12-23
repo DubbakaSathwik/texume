@@ -16,7 +16,7 @@ Status: overview from planning. `IMPLEMENTATION_PLAN.md` has the current tasks a
 | Repository | Public GitHub repository `DubbakaSathwik/texume` | Created by you |
 | Deployment | Automatic from `main` after all checks pass | Proposed default |
 | AI limit | 30 AI actions per user per day, configurable | Proposed |
-| Footer name | "Sahithi" as designed, until you confirm | Open |
+| Footer name | "Dubbaka Sathwik" | Decided |
 
 ## Phase 0: Foundation
 

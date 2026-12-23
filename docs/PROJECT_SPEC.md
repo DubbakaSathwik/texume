@@ -65,7 +65,7 @@ Delete my data (needed before opening to the public), section attachments, attac
 - **A-4** Certificates and the "Certifications" question in AI fill are the same section.
 
 ## Open questions
-- **Q-1** Footer credit: the design says "Sahithi", the product plan is by Dubbaka Sathwik. The design wording stays until the owner decides.
+- **Q-1** Footer credit: the design says "Sahithi", the product plan is by Dubbaka Sathwik. **Decided:** Dubbaka Sathwik.
 - **Q-2** Do NVIDIA's terms allow a public launch on free access?
 - **Q-3** Is the name Texume free to use?
 

@@ -16,10 +16,9 @@
 ## Owner actions
 1. Merge `phase-4-deployment` into `main`. It covers Phases 1 to 4.
 2. Follow `docs/DEPLOYMENT.md`: Atlas, NVIDIA key, Render, deploy hooks, branch protection.
-3. Decide the footer name.
 
 ## Open questions
-Footer name; NVIDIA terms for public use; the Texume name; an email service.
+NVIDIA terms for public use; the Texume name; an email service.
 
 ## Blockers
 Going live needs the owner's Atlas, Render and NVIDIA accounts.

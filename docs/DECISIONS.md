@@ -55,5 +55,6 @@
 | D-34 | `/health` reports the version and whether the compiler shares our secret | The deploy step can prove what is live, and setup mistakes become visible |
 | D-35 | The code scan stops the build when it finds anything | GitHub otherwise shows it as passed |
 | D-36 | Services run in Singapore | A default. Change it in `render.yaml` before the first setup, because Render cannot move a service |
+| D-37 | The footer credits Dubbaka Sathwik | Owner's choice. The files in `design/` keep the original wording |
 
 Superseded: Firebase, Clerk, Vite and Google Cloud Run from the first plan.

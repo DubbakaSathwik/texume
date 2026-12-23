@@ -49,7 +49,7 @@ On the build machine only:
 3. **No email service:** no "forgot password", and emails are not checked.
 4. **"Delete my data" is not built.** It is needed before opening to the public.
 5. Safari, Firefox, real phones and many users at once are untested.
-6. The footer still says "Sahithi".
+6. Settled after this handoff: the footer now says "Dubbaka Sathwik".
 7. `main` is not protected yet, and Dependabot alerts are off. Both are owner settings (guide, step 7).
 
 ## G. Structure
@@ -91,8 +91,7 @@ The owner's deployment steps, then checking the live site. After that, the featu
 1. **Merge `phase-4-deployment` into `main`.** It covers Phases 1 to 4.
 2. **Follow `docs/DEPLOYMENT.md`** from step 2. Never put passwords, keys or deploy hooks in chat.
 3. **Add the NVIDIA key to the `texume` cloud environment too,** if you want Claude to test the AI: Network secrets, host `integrate.api.nvidia.com`, header `Authorization`, prefix `Bearer`.
-4. **Decide the footer name.**
-5. Send Claude the site's address, or any error Render shows with keys removed.
+4. Send Claude the site's address, or any error Render shows with keys removed.
 
 ### For the next Claude session
 1. Read `CLAUDE.md`, `docs/PROJECT_STATE.md`, this file and `docs/DEPLOYMENT.md`.
