@@ -1,0 +1,49 @@
+/* Start position of each resume line before it sorts itself into place. */
+.s1 {
+  --x: -150px;
+  --y: 70px;
+  --r: -7deg;
+  animation-delay: 0s;
+}
+.s2 {
+  --x: 120px;
+  --y: -40px;
+  --r: 5deg;
+  animation-delay: 0.15s;
+}
+.s3 {
+  --x: -130px;
+  --y: 190px;
+  --r: 8deg;
+  animation-delay: 0.3s;
+}
+.s4 {
+  --x: 140px;
+  --y: 90px;
+  --r: -6deg;
+  animation-delay: 0.45s;
+}
+.s5 {
+  --x: -120px;
+  --y: -150px;
+  --r: -5deg;
+  animation-delay: 0.6s;
+}
+.s6 {
+  --x: 130px;
+  --y: 60px;
+  --r: 7deg;
+  animation-delay: 0.75s;
+}
+.s7 {
+  --x: -140px;
+  --y: -40px;
+  --r: 6deg;
+  animation-delay: 0.9s;
+}
+.s8 {
+  --x: 90px;
+  --y: -270px;
+  --r: -8deg;
+  animation-delay: 1.05s;
+}

@@ -1,0 +1,36 @@
+# Decisions
+
+"Owner" means the owner said it. "Proposed" means it was shown to the owner before Phase 0 and not objected to; the owner can still change it.
+
+## Deployment selections
+
+| # | Item | Selection | Basis |
+|---|---|---|---|
+| 1 | Backend host | A1 Render, free Docker service | Owner: "host it in render only" |
+| 2 | Frontend host | B3 Render Static Site | Proposed, follows from Render only |
+| 3 | Database | C1 MongoDB Atlas Free | Proposed (prompt default) |
+| 4 | Sign-in | E2 Google only | Proposed; the design has no email and password screens |
+| 5 | File uploads | D1 none stored | Proposed (prompt default) |
+| 6 | Users | Up to 60 | Proposed (prompt default) |
+| 7 | Repository | Public, `DubbakaSathwik/texume` | Owner created it |
+| 8 | Deployment | F1 automatic from `main` after checks | Proposed (prompt default) |
+
+## Technical decisions
+
+| ID | Decision | Reason |
+|---|---|---|
+| D-01 | Stop after every phase with a handoff | Owner instruction |
+| D-02 | NVIDIA API behind one provider module, model names in configuration | Owner chose NVIDIA. An older model tried during planning had been retired (HTTP 410), so names must be easy to change |
+| D-03 | Separate compiler service holding no database, Firebase or AI keys | It runs untrusted code |
+| D-04 | Compiler is a public web service protected by a shared secret | Render's free services [cannot receive private network traffic](https://render.com/docs/free) |
+| D-05 | pdfLaTeX from TeX Live | Compiled a sample in about 3 s at 0.1 CPU with about 40 MB of memory |
+| D-06 | Built-in templates are filled by code from structured AI output; AI writes LaTeX only for repair and import | Fewer compile errors, easier fact checks |
+| D-07 | PyMongo Async, not Motor | [Motor is deprecated](https://www.mongodb.com/docs/drivers/motor/) and MongoDB recommends the PyMongo Async API |
+| D-08 | PDFs are not stored; they are compiled again when needed | The sample PDF is 82 KB, its source under 1 KB, and Atlas Free gives about 512 MB |
+| D-09 | Import pictures are processed in memory and not saved | Fits D1 |
+| D-10 | AI calls are ordinary requests whose result is saved before replying | No job queue needed at this scale; a dropped connection does not lose the result |
+| D-11 | Rate limits held in memory | Only one backend instance; moves to MongoDB if there are ever more |
+| D-12 | Editor uses CodeMirror | Works on phones, where the editor must also work |
+| D-13 | Handoffs report on MongoDB and access rules in place of the prompt's Supabase, RLS and R2 headings | Those services are not in this stack |
+
+Superseded: Clerk, Vite and Google Cloud Run from the first plan.

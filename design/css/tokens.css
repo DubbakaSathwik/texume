@@ -1,0 +1,29 @@
+/* Texume design tokens. Single source for colour, type, motion and shadow. */
+:root {
+  --ink: #2B251E; /* Main text, dark buttons, editor tab bar */
+  --umber: #4B4237; /* Palette colour. Dark sections, code panel, dark buttons, selected filters */
+  --gold: #D5A021; /* Palette colour. Main actions, AI moments, progress */
+  --cream: #EDE7D9; /* Palette colour. Landing ground, quiet buttons, preview panels */
+  --mauve: #A49694; /* Palette colour. Dashed outlines, chip borders, avatar */
+  --taupe: #736B60; /* Palette colour. Small icons and thumbnail headings. Not for small text on cream (4.3:1) */
+  --muted: #5F574C; /* Secondary text, code row highlight */
+  --ground: #FBF8F1; /* App background, text on dark */
+  --paper: #FFFDF8; /* Resume sheets, inputs, selected segments */
+  --hairline: #DDD5C5; /* Dividers, input borders, progress tracks */
+  --highlight: #F6E7BD; /* Resume section highlighted from code */
+  --code-command: #EFC65F; /* LaTeX commands, file icons on dark */
+  --code-number: #C4B9B7; /* Code line numbers */
+  --warning: #B07F0C; /* ATS warning icon */
+  --sheet-line: #DCD4C6; /* Thumbnail text lines */
+  --ghost-line: #E6DFD1; /* Placeholder lines on resume previews */
+  --sheet-edge: #E9E2D4; /* Thin edge on thumbnails */
+  --skill-chip: #D9CFCD; /* Skill chips in the Skills first thumbnail */
+  --rule-light: #CFC6B8; /* Heading rule in the Compact template */
+
+  --font-ui: 'Hanken Grotesk', system-ui, sans-serif;
+  --font-resume: 'STIX Two Text', Georgia, serif;
+  --font-code: 'JetBrains Mono', ui-monospace, monospace;
+
+  --ease-out: cubic-bezier(.2,.8,.2,1);
+  --shadow-sheet: 0 30px 60px -30px rgba(75, 66, 55, .45);
+}

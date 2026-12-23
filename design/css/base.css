@@ -1,0 +1,246 @@
+/* Shared by all 12 screens: element basics, hover/focus states and every animation. Layout is inline in each screen. */
+body {
+  margin: 0;
+}
+* {
+  scrollbar-width: none;
+}
+a {
+  color: var(--umber);
+}
+a:hover {
+  color: var(--ink);
+}
+button,
+input,
+textarea {
+  font-family: inherit;
+  color: inherit;
+}
+:focus-visible {
+  outline: 2px solid var(--umber);
+  outline-offset: 3px;
+}
+.btn {
+  transition:
+    transform 0.25s var(--ease-out),
+    background 0.25s,
+    box-shadow 0.25s;
+  cursor: pointer;
+}
+.btn:hover {
+  transform: translateY(-2px);
+}
+.btn:active {
+  transform: scale(0.97);
+}
+.fld {
+  transition: border-color 0.3s;
+}
+.fld:focus {
+  outline: none;
+  border-color: var(--gold);
+}
+.card {
+  transition:
+    transform 0.45s var(--ease-out),
+    box-shadow 0.45s;
+}
+.tile:hover .card {
+  transform: translateY(-8px);
+  box-shadow: 0 26px 36px -24px rgba(75, 66, 55, 0.6);
+}
+.go {
+  opacity: 0;
+  transform: translateX(-6px);
+  transition: all 0.3s var(--ease-out);
+}
+.tile:hover .go,
+.tile:focus-visible .go {
+  opacity: 1;
+  transform: none;
+}
+.up {
+  animation: up 0.7s var(--ease-out) both;
+}
+@keyframes up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+.in {
+  animation: in 0.7s var(--ease-out) both;
+}
+@keyframes in {
+  from {
+    transform: translateX(100%);
+  }
+}
+.sheetup {
+  animation: su 0.55s var(--ease-out) both;
+}
+@keyframes su {
+  from {
+    transform: translateY(100%);
+  }
+}
+.pop {
+  animation: pop 0.3s var(--ease-out) both;
+  transform-origin: top right;
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+.grow {
+  transform-origin: left;
+  animation: grow 0.8s var(--ease-out) both;
+}
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+.scan {
+  animation: scan 1.3s ease-in-out infinite alternate;
+}
+@keyframes scan {
+  from {
+    top: 2%;
+  }
+  to {
+    top: 97%;
+  }
+}
+.bar {
+  transform-origin: left;
+  animation: bar 2.2s var(--ease-out) both;
+}
+@keyframes bar {
+  from {
+    transform: scaleX(0);
+  }
+}
+.caret {
+  animation: blink 1.1s steps(1) infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+.ring {
+  animation: ring 1.4s var(--ease-out) both;
+}
+@keyframes ring {
+  from {
+    stroke-dashoffset: 264;
+  }
+}
+.att:focus-within {
+  outline: 2px solid var(--umber);
+  outline-offset: 3px;
+}
+.ln {
+  animation: rise 0.9s var(--ease-out) both;
+}
+@keyframes rise {
+  from {
+    transform: translateY(110%);
+  }
+}
+.fl {
+  animation: fl 6s ease-in-out infinite alternate;
+}
+@keyframes fl {
+  to {
+    translate: 0 -14px;
+  }
+}
+.mq {
+  animation: mq 36s linear infinite;
+}
+@keyframes mq {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.s {
+  animation: sort 10s cubic-bezier(0.3, 0.7, 0.1, 1) infinite both;
+}
+@keyframes sort {
+  0% {
+    transform: translate(var(--x), var(--y)) rotate(var(--r));
+    opacity: 0;
+  }
+  8%,
+  20% {
+    transform: translate(var(--x), var(--y)) rotate(var(--r));
+    opacity: 1;
+  }
+  38%,
+  94% {
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    opacity: 0;
+  }
+}
+.r {
+  transform-origin: left;
+  animation: rule 10s cubic-bezier(0.3, 0.7, 0.1, 1) infinite both;
+}
+@keyframes rule {
+  0%,
+  26% {
+    transform: scaleX(0);
+  }
+  42%,
+  94% {
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    opacity: 0;
+  }
+}
+.rv {
+  animation: up linear both;
+  animation-timeline: view();
+  animation-range: entry 0% entry 55%;
+}
+.lk {
+  background: linear-gradient(currentColor, currentColor) 0 100%/0 1.5px no-repeat;
+  transition: background-size 0.35s;
+}
+.lk:hover {
+  background-size: 100% 1.5px;
+}
+details summary {
+  list-style: none;
+  cursor: pointer;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary svg {
+  transition: transform 0.35s var(--ease-out);
+}
+details[open] summary svg {
+  transform: rotate(45deg);
+}
+details[open] > div {
+  animation: up 0.5s var(--ease-out) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
