@@ -1,6 +1,6 @@
 # Feature matrix
 
-All features are for signed-in users unless noted. Data access is "owner only" throughout. **Status:** the backend for F-02 to F-16 is built and tested, but AI steps (F-05, F-10, F-13, F-15) are untested with real AI. All screens exist and are tested on sample data (Phase 2). They are joined to the backend in Phase 3.
+All features are for signed-in users unless noted. Data access is "owner only" throughout. **Status:** F-01 to F-18 are built and joined, and tested together on the test services (Phase 3). AI steps (F-05, F-10, F-13, F-15) are untested with real AI, and F-02 with a real Google account.
 
 | ID | Feature | Req | Screen | API | Data | Planned tests |
 |---|---|---|---|---|---|---|

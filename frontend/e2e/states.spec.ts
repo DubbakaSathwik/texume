@@ -106,6 +106,7 @@ for (const [choice, kept, lost] of [
     await code(page).click();
     await page.keyboard.type("% mine");
     await expect(problem(page)).toContainText("changed in another tab or device");
+    await shot(page, "conflict");
     await page.getByRole("button", { name: choice }).click();
     await compiled(page);
     await page.reload();

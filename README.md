@@ -4,7 +4,7 @@ Paste your story. Get a resume.
 
 Texume sorts a person's history into sections with AI, fills a LaTeX template from them, and exports a PDF.
 
-**Status:** The backend (Phase 1) and the website (Phase 2) are built but not connected yet, so the website shows sample answers. The AI parts have not been tested with a real AI model.
+**Status:** The website, backend, compiler and database work together (Phase 3). Real AI, a real Google account and the live hosts have not been tried yet.
 
 | Part | Technology | Host |
 |---|---|---|
@@ -15,15 +15,7 @@ Texume sorts a person's history into sections with AI, fills a LaTeX template fr
 | Sign-in | Firebase Auth, Google | Firebase |
 | AI | NVIDIA API | NVIDIA |
 
-## See the website on your computer
-
-You need [Node.js](https://nodejs.org) 22 or newer. Then open http://localhost:3000:
-
-```bash
-cd frontend && npm ci && npm run dev
-```
-
-## Run the backend on your computer
+## Run it on your computer
 
 You need [Docker](https://www.docker.com/products/docker-desktop/), [Node.js](https://nodejs.org) and [uv](https://docs.astral.sh/uv/). On Windows, use WSL.
 
@@ -45,11 +37,19 @@ Prepare the database:
 cd backend && uv sync && uv run python -m migrations.run
 ```
 
-Start the API, then open http://localhost:8000/docs:
+Start the API and leave it running:
 
 ```bash
 cd backend && uv run uvicorn app.main:create_app --factory --port 8000
 ```
+
+In a second terminal, start the website, then open http://localhost:3000:
+
+```bash
+cd frontend && npm ci && npm run dev
+```
+
+"Continue with Google" signs in a pretend account, "asha@example.com". No Google account is used. The AI buttons need `NVIDIA_API_KEY` in `backend/.env`; everything else works without it.
 
 Tests: see [the test report](docs/TEST_REPORT.md).
 

@@ -9,6 +9,11 @@
 ## One user cannot reach another's data
 Only `backend/app/repositories/` touches MongoDB, and an automated test enforces it. Every query there adds the verified user's ID. Another user's item returns 404, the same as a missing one. Database validators refuse documents with unknown fields.
 
+## In the browser
+- Unsaved resume text is kept in this browser's local storage, under the person's ID. Signing out removes it, and so does somebody else signing in. Anyone using the same browser profile while signed in can read it.
+- The pretend sign-in used for local work cannot be built into a site that uses a public backend.
+- The frontend holds only public settings.
+
 ## Untrusted LaTeX
 The compiler is a separate service with no database, Firebase or AI keys. LaTeX runs:
 - as a separate weak user (10001) with no privileges
@@ -35,7 +40,7 @@ CORS limited to the site. Size limits on every request. Security headers. Error 
 
 | Limit | Value |
 |---|---|
-| Requests per address | 300 a minute (a coarse brake; the address can be forged) |
+| Requests per address | 300 a minute, set by `ADDRESS_REQUESTS_PER_MINUTE` (a coarse brake; the address can be forged) |
 | Requests per user | 120 a minute |
 | Compiles per user | 20 a minute |
 | AI actions per user | 6 a minute, 30 a day |

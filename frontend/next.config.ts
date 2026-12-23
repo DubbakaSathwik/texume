@@ -6,6 +6,9 @@ const config: NextConfig = {
   output: "export", // a folder of plain files for a Render Static Site
   trailingSlash: true,
   turbopack: { root: import.meta.dirname },
+  // Otherwise "next dev" writes AGENTS.md into the project.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
 };
 
 export default function load(phase: string): NextConfig {

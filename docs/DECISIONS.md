@@ -42,5 +42,9 @@
 | D-21 | PDF preview is drawn with PDF.js | Phone browsers do not show PDFs inside a page |
 | D-22 | Added a dark red for errors, `#9a3b22` | The design has no error colour; contrast is 6.5 on the page colour and 5.6 on cream |
 | D-23 | The landing page says AI is told to use only your text and that names, numbers and dates are checked | The design's "No" to "Will AI make things up?" promised more than can be guaranteed |
+| D-24 | Browser tests use the real backend, compiler, MongoDB and Firebase emulator. Only NVIDIA is replaced, by prepared answers | The sample backend had hidden real differences |
+| D-25 | Unsaved text is kept in the browser until saved, and removed on sign out | A closed tab or crash should not lose work |
+| D-26 | When two tabs disagree, the person chooses | Nothing is overwritten silently |
+| D-27 | The limit per network address is a setting | People on one campus network can share an address |
 
 Superseded: Clerk, Vite and Google Cloud Run from the first plan.

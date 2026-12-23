@@ -1,33 +1,37 @@
 # Test report
 
-## Phase 2: website, 23 Dec 2026
-Built site, in Chromium, **on the sample backend**. The real backend, Google and AI were not involved.
+## Phase 3: everything together, 23 Dec 2026
+Built site in Chromium, with the real backend, compiler, MongoDB 8.0 and Firebase emulator. **Only NVIDIA was replaced, by a small server with prepared answers** (`frontend/e2e/fake-ai.mjs`). It shows that the parts are joined, not how good the AI is.
 
 | Suite | Result |
 |---|---|
-| Browser tests | 38 passed: 19 at 1280 px, 19 at 390 px |
-| Unit tests | 9 passed |
-| Types, lint, formatting, static build | No problems |
-| `npm audit` | 0 known vulnerabilities |
+| Browser tests | 50 passed: 25 at 1280 px, 25 at 390 px |
+| Frontend unit tests | 15 passed |
+| Backend | 191 passed, 10 real-AI tests not run |
+| Types, lint, formatting, static build, `npm audit` | No problems |
+| Compiler | Unchanged since Phase 1, so its 31 tests were not run again |
 
-- **Journeys:** sign-in to downloaded PDF; one question and skipping it; approve, compare and restore versions; compile error, AI fix, last working PDF; add, compare and remove a template; delete a resume; edit profile; sign out.
-- **Problems:** failed sign-in, load, sort and save; offline and back; leaving straight after typing; a change in another tab; missing pages; slow server.
+- **Journeys:** sign-in to a downloaded PDF that contains the typed details; one question and skipping it; approve, compare and restore versions; compile error, AI fix, last working PDF; add, compare and remove a template; delete a resume; edit profile; sign out.
+- **Problems:** failed sign-in, load, sort and save; offline and back; two tabs, with both choices; text typed before a crash; a save whose answer got lost; expired sign-in; sleeping server and compiler; a second person on the same computer; missing pages.
 - **Layout:** no sideways scrolling on six screens at five widths from 360 to 1440 px.
 - **Accessibility:** axe WCAG 2.2 A and AA rules on eight views, plus keyboard checks. One rule result for the code area was reviewed and set aside, because its text takes focus and scrolls it.
+- **Google window, checked by hand once:** the real Firebase window code opened, signed in and handled being closed, using the emulator's account page. The normal tests skip this window. The redirect used when windows are blocked is covered only by a unit test.
+- **Development mode, checked by hand once:** sign-in to a compiled resume with `npm run dev`.
 
-Found by testing, and fixed: edits stopped saving after the first compile; "My details" appeared twice on phones; the preview could not be scrolled by keyboard.
+**Not tested:** a real Google account, real AI, Render, Atlas, Safari, Firefox, real phones, screen readers, and many users at once.
 
-**Not tested:** Safari, Firefox, real phones, screen readers, and anything needing the real backend.
-
-From `frontend/`:
+## Run the browser tests
+From the repository root:
 
 ```bash
-npm ci && npm run build
+scripts/test-services.sh start
 ```
 
 ```bash
-npm run check && npm test && npm run e2e
+cd frontend && npm ci && npm run build:local && npm run check && npm test && npm run e2e
 ```
+
+Phase 2 ran 38 of these browser tests on a sample backend, which has since been removed.
 
 ## Phase 1: backend and compiler
 

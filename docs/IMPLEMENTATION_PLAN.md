@@ -29,11 +29,12 @@ Stop after each phase for the owner. Status: `done`, `todo`, or as written.
 ## Phase 2: Frontend
 Foundation and tokens; shared components; six screens for web and mobile; added controls (Certificates, Compile, "Use this version", sign out); all states; accessibility; static build.
 **Done when:** screens match `design/reference/` and the static build passes.
-**Status:** done, on sample data. Waiting for the owner to look at the screens.
+**Status:** done, on sample data. The sample data was removed in Phase 3.
 
 ## Phase 3: Integration
 Sign-in, API client, every screen on real data, offline edits, wake-up handling, full journeys on web and phone.
 **Done when:** the first-visit journey works with real services and no sample data remains.
+**Status:** built and tested on the test services. Open: a real Google account (needs the Firebase project) and real AI (needs the key).
 
 ## Phase 4: Testing, security, CI/CD
 Full test suites, security review, GitHub Actions (quality, tests, security, build, deploy, check), Dependabot, weekly scan, `render.yaml`, deployment guide, final handoff.
