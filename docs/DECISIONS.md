@@ -9,7 +9,7 @@
 | 1 | Backend host | A1 Render, free Docker service | Owner: "host it in render only" |
 | 2 | Frontend host | B3 Render Static Site | Proposed, follows from Render only |
 | 3 | Database | C1 MongoDB Atlas Free | Proposed (prompt default) |
-| 4 | Sign-in | E2 Google only | Proposed; the design has no email and password screens |
+| 4 | Sign-in | E1 email and password, without Firebase | Owner decision on 23 Dec 2026, replacing Google through Firebase (E2) |
 | 5 | File uploads | D1 none stored | Proposed (prompt default) |
 | 6 | Users | Up to 60 | Proposed (prompt default) |
 | 7 | Repository | Public, `DubbakaSathwik/texume` | Owner created it |
@@ -21,7 +21,7 @@
 |---|---|---|
 | D-01 | Stop after every phase with a handoff | Owner instruction |
 | D-02 | NVIDIA API behind one provider module, model names in configuration | Owner chose NVIDIA. An older model tried during planning had been retired (HTTP 410), so names must be easy to change |
-| D-03 | Separate compiler service holding no database, Firebase or AI keys | It runs untrusted code |
+| D-03 | Separate compiler service holding no database or AI keys | It runs untrusted code |
 | D-04 | Compiler is a public web service protected by a shared secret | Render's free services [cannot receive private network traffic](https://render.com/docs/free) |
 | D-05 | pdfLaTeX from TeX Live | Compiled a sample in about 3 s at 0.1 CPU with about 40 MB of memory |
 | D-06 | Built-in templates are filled by code from structured AI output; AI writes LaTeX only for repair and import | Fewer compile errors, easier fact checks |
@@ -32,5 +32,29 @@
 | D-11 | Rate limits held in memory | Only one backend instance; moves to MongoDB if there are ever more |
 | D-12 | Editor uses CodeMirror | Works on phones, where the editor must also work |
 | D-13 | Handoffs report on MongoDB and access rules in place of the prompt's Supabase, RLS and R2 headings | Those services are not in this stack |
+| D-14 | Well-shaped section text is filled without AI | Faster, uses no daily action, cannot invent anything |
+| D-15 | LaTeX runs as a separate system user | Tests showed that LaTeX's own file setting can be bypassed |
+| D-16 | A template is a preamble defining five commands | One writer serves every template, including imported ones |
+| D-17 | Compiler image on Ubuntu 24.04 | Same LaTeX version as the tests; Debian's package server was not reachable from the build machine |
+| D-18 | A separate `texume` cloud environment for development | Keeps the NVIDIA key apart from the owner's other projects |
+| D-19 | Phase 2 screens run on a sample backend in the browser, behind one interface | The screens can be judged before accounts exist; Phase 3 swaps it out |
+| D-20 | Resume pages use `?id=` addresses | A static site cannot serve unknown paths |
+| D-21 | PDF preview is drawn with PDF.js | Phone browsers do not show PDFs inside a page |
+| D-22 | Added a dark red for errors, `#9a3b22` | The design has no error colour; contrast is 6.5 on the page colour and 5.6 on cream |
+| D-23 | The landing page says AI is told to use only your text and that names, numbers and dates are checked | The design's "No" to "Will AI make things up?" promised more than can be guaranteed |
+| D-24 | Browser tests use the real backend, compiler and MongoDB. Only NVIDIA is replaced, by prepared answers | The sample backend had hidden real differences |
+| D-25 | Unsaved text is kept in the browser until saved, and removed on sign out | A closed tab or crash should not lose work |
+| D-26 | When two tabs disagree, the person chooses | Nothing is overwritten silently |
+| D-27 | The limit per network address is a setting | People on one campus network can share an address |
+| D-28 | Accounts and sessions are kept in MongoDB, with Argon2id | Owner: "we will use only mongodb". No outside sign-in service to set up |
+| D-29 | Session token sent in a header, not a cookie | The site and backend have different `onrender.com` addresses, and browsers increasingly block cookies between sites |
+| D-30 | Migration `m0001` was changed instead of adding a second one | It has only ever run on throwaway databases |
+| D-31 | GitHub triggers Render through deploy hooks; Render's own automatic deploy is off | Only a commit that passed every check goes live, and the exact commit is named |
+| D-32 | The live API runs new migrations before it starts | Render's free plan has no separate step for them. A failed migration stops the new version |
+| D-33 | The content policy is written into each page at build time | Every page has different inline scripts; each is allowed by its fingerprint instead of allowing all |
+| D-34 | `/health` reports the version and whether the compiler shares our secret | The deploy step can prove what is live, and setup mistakes become visible |
+| D-35 | The code scan stops the build when it finds anything | GitHub otherwise shows it as passed |
+| D-36 | Services run in Singapore | A default. Change it in `render.yaml` before the first setup, because Render cannot move a service |
+| D-37 | The footer credits Dubbaka Sathwik | Owner's choice. The files in `design/` keep the original wording |
 
-Superseded: Clerk, Vite and Google Cloud Run from the first plan.
+Superseded: Firebase, Clerk, Vite and Google Cloud Run from the first plan.

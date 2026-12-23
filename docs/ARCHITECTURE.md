@@ -2,15 +2,13 @@
 
 ```
 Browser: static Next.js app (Render Static Site)
-   |-- Firebase Auth       Google sign-in, returns an ID token
-   v  Authorization: Bearer <ID token>
+   v  Authorization: Bearer <session token>
 Backend: FastAPI (Render, Docker)
-   |-- Firebase            verify token
    |-- MongoDB Atlas       all saved data
    |-- NVIDIA API          sort, fill, repair, import
    v  shared secret header
 Compiler: FastAPI + pdfLaTeX (Render, Docker)
-      no database, Firebase or AI keys; temporary files only
+      no database or AI keys; temporary files only
 ```
 
 ## Frontend limits
@@ -21,10 +19,11 @@ Routes: `/`, `/create-profile`, `/templates`, `/my-details`, `/editor`, `/ai-fil
 ## Repository layout
 
 ```
-frontend/   src/app, src/components, src/lib/api, src/lib/firebase, src/styles
-backend/    app/api, app/core, app/models, app/repositories, app/services, migrations, tests
+frontend/   src/app, src/screens, src/components, src/lib/api (backend client), e2e
+backend/    app/api, app/core, app/models, app/repositories, app/services,
+            app/latex_templates (classic, centered, banner), migrations, tests
 compiler/   app, tests
-templates/  classic, centered, banner (LaTeX with placeholders, plus metadata)
+scripts/    starts the services the tests need
 design/     finished design, reference only
 docs/
 ```
@@ -33,24 +32,7 @@ Request path: route, then service, then repository. Routes never touch collectio
 
 ## Data model
 
-Every document has `created_at` and `updated_at`. Every user-owned document has `owner_uid`, the Firebase UID.
-
-| Collection | Main fields | Indexes |
-|---|---|---|
-| `users` | `_id` = Firebase UID, email, display name | none beyond `_id` |
-| `profiles` | owner_uid, profile_name, target_role, full_name, email, portfolio_url, github_url | unique `owner_uid` (one profile in the MVP) |
-| `sections` | owner_uid, profile_id, kind, active, pending, history, revision | unique `profile_id + kind`; `owner_uid` |
-| `templates` | owner_uid, name, tex, sections, source ("import") | `owner_uid + created_at` |
-| `resumes` | owner_uid, profile_id, template_ref, content, tex, last_good_tex, compile_status, flags, revision | `owner_uid + updated_at` |
-| `ai_usage` | owner_uid, day (UTC), count, expires_at | unique `owner_uid + day`; TTL on `expires_at` |
-| `schema_migrations` | `_id` = migration name, applied_at | none beyond `_id` |
-
-- `sections.active` and `sections.pending` hold Markdown text, source and version number. Approving moves `pending` to `active` and the old text to `history` (last 10 kept) in one atomic update.
-- `kind` is one of: projects, experience, education, tech_stack, certificates, interests, hobbies.
-- `resumes.content` is the structured data used to fill the template. It is a copy, so later section edits do not change it (BR-1).
-- Built-in templates are files in the repository, not database rows.
-- `revision` detects two tabs editing the same item. A stale save returns 409, and the user chooses which text to keep.
-- Size caps: section 20,000 characters, pasted history 40,000, LaTeX 100,000.
+See `DATABASE.md`. The exact rules are in `backend/migrations/`.
 
 ## Access rules
 
@@ -66,20 +48,25 @@ Repository functions require the verified user and add `owner_uid` to every quer
 
 | Method and path | Purpose |
 |---|---|
-| `GET /health` (no prefix, no token) | Status and database check |
-| `GET /me` | User, profile, AI actions left; creates the user record on first call |
+| `GET /health` (no prefix, no token) | Status, version, database check, and whether the compiler shares our secret |
+| `POST /auth/sign-up`, `POST /auth/sign-in` (no token) | Email and password; returns a session token |
+| `POST /auth/sign-out` | Ends this session |
+| `GET /me` | Email, profile, AI actions left |
 | `PUT /profile` | Create or update the profile |
 | `GET /sections` | All sections |
 | `PUT /sections/{kind}` | Save a manual edit |
 | `POST /sections/sort` | Sort pasted text into pending versions |
 | `POST /sections/{kind}/approve` | Use the pending version |
 | `POST /sections/{kind}/discard` | Drop the pending version |
+| `POST /sections/{kind}/restore` | Go back to an earlier version |
 | `GET /sections/{kind}/file` | Download as `.md` |
-| `GET /templates` | Built-in and own templates |
+| `GET /templates`, `GET /templates/{id}` | Built-in and own templates |
+| `GET /templates/{id}/preview` | PDF with sample details |
 | `POST /templates/import` | Rebuild from an image or PDF |
 | `PATCH /templates/{id}`, `DELETE /templates/{id}` | Edit or remove an own template |
 | `GET /resumes`, `POST /resumes` | List (paged), create from a template |
 | `GET /resumes/{id}`, `PUT /resumes/{id}`, `DELETE /resumes/{id}` | Read, save LaTeX, delete |
+| `POST /resumes/{id}/undo` | Bring back the text from before the last fill or repair |
 | `POST /resumes/{id}/fill/check` | List missing details to ask about |
 | `POST /resumes/{id}/fill` | Fill from chosen sections and answers |
 | `POST /resumes/{id}/compile` | Return the PDF or errors with line numbers |
@@ -89,6 +76,12 @@ Compiler: `GET /health`, and `POST /compile` with the shared secret.
 
 Error format: `{"error": {"code": "ai_limit_reached", "message": "...", "fields": {}, "request_id": "..."}}`. No stack traces or database messages.
 
+## Templates
+A template is a LaTeX preamble that defines five commands: `\resumeheader`, `\section`, `\entry`, `\point` and `\items`. One piece of code writes the text using them. Changing the look means changing the preamble only, and AI import has to write only the preamble. This keeps every template to one column.
+
+## Section text
+Sections are Markdown in a fixed shape: `### Title | Detail | Date`, an optional `Link:` line, then `- ` points. Text in this shape is filled without AI. Other text is structured by AI first, then checked.
+
 ## AI
 - One provider module with four jobs: sort, fill, repair, import. Output is JSON checked by Pydantic, except LaTeX for repair and import.
 - User text is passed as clearly marked data. The model has no tools and cannot take actions.
@@ -97,30 +90,34 @@ Error format: `{"error": {"code": "ai_limit_reached", "message": "...", "fields"
 - **Repair** may not change the visible words; the server compares text before and after.
 - **Import** takes PNG, JPG or PDF. A PDF's first page is turned into a picture in memory.
 - First model to test: `nvidia/nemotron-3.5-super-vl-120b-a12b`. Alternatives for text: `z-ai/glm-5.3-flash`, `qwen/qwen4-35b-a3b`. None tested yet.
-- Failed AI calls caused by the provider do not count against the daily limit.
+- AI failures caused by the provider do not count against the daily limit. An unusable answer does.
 
-## Compiler safety
-Non-root user, a fresh temporary folder per compile deleted afterwards, an empty environment for the LaTeX process, `-no-shell-escape`, `openin_any=p`, `openout_any=p`, time and memory and file-size limits, input size cap, one compile at a time with a short queue and a "busy" reply when it is full.
-
-A Phase 0 trial blocked an absolute path, `/proc/self/environ`, a parent-folder read, a write outside the folder and a shell command, and stopped an endless loop. That was a trial, not the finished service.
-
-## Security basics
-CORS limited to the site's address and localhost, no wildcard. General, write and AI rate limits. 1 MB request limit, 8 MB for import. File type checked from the file's bytes. Section and LaTeX text is never rendered as raw HTML. API docs off in production. Logs carry a request ID and no user text, tokens or keys.
+## Security
+See `SECURITY.md` for sign-in, access, compiler isolation, uploads and limits.
 
 ## Environment variables
 
 | Service | Variable | Secret |
 |---|---|---|
-| Frontend | `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_FIREBASE_*` | No, public by design |
-| Backend | `MONGODB_URI`, `NVIDIA_API_KEY`, `COMPILER_SHARED_SECRET`, `FIREBASE_SERVICE_ACCOUNT_JSON` | Yes |
-| Backend | `APP_ENV`, `MONGODB_DB_NAME`, `FIREBASE_PROJECT_ID`, `CORS_ALLOWED_ORIGINS`, `COMPILER_URL`, `AI_TEXT_MODEL`, `AI_VISION_MODEL`, `AI_DAILY_LIMIT` | No |
+| Frontend | `NEXT_PUBLIC_API_BASE_URL` | No, public by design. A build stops if it is missing or not `https` |
+| Backend | `MONGODB_URI`, `NVIDIA_API_KEY`, `COMPILER_SHARED_SECRET` | Yes |
+| Backend | `APP_ENV`, `MONGODB_DB_NAME`, `CORS_ALLOWED_ORIGINS`, `COMPILER_URL`, `AI_TEXT_MODEL`, `AI_VISION_MODEL`, `AI_DAILY_LIMIT`, `ADDRESS_REQUESTS_PER_MINUTE`, `MIGRATE_ON_START` | No |
 | Compiler | `COMPILER_SHARED_SECRET` | Yes |
 
+## Checks and deployment
+`.github/workflows/ci.yml` runs on every push: frontend, compiler (inside its real image), backend, browser tests at two sizes, and `security.yml`. On `main`, once all pass, it calls Render's deploy hooks with the exact commit. `scripts/check-live.mjs` then waits for that version and checks the live site. `render.yaml` describes the three services. `frontend/scripts/finish-build.mjs` adds the content policy and `version.json` to each build.
+
 ## Sleeping services
-Free Render services sleep after 15 idle minutes. The app calls the backend's `/health` when it opens, and the backend wakes the compiler. The interface shows "Starting server" and retries with growing delays.
+Free Render services sleep after 15 idle minutes. The app calls the backend's `/health` when it opens, and the backend wakes the compiler. Requests wait until it answers, for up to 2 minutes. After 3 seconds the interface says "Starting the server".
+
+## Sign-in in the browser
+After signing up or in, the backend gives the browser a session token, which `lib/api/account.ts` keeps in local storage and `http.ts` sends with each request. A session lasts 30 days. If the backend refuses it, the person goes back to the landing page and their unsaved text stays. Signing out in one tab signs out the others.
+
+## Unsaved text
+Every change is written to the browser first (`lib/drafts.ts`) and removed once the server has it. Text left by a closed tab comes back when that page opens. If the server's copy changed meanwhile, the person chooses "Keep mine" or "Use the other one". If a save reached the server but its answer was lost, it counts as saved.
 
 ## Capacity and growth
 60 users with 7 sections and 10 resumes each should stay in the tens of megabytes. The first limits to be felt are likely compile speed at 0.1 CPU, sleeping services, and NVIDIA's request limit. Paid Render and Atlas plans need configuration changes only.
 
 ## Testing
-Backend: pytest against a real disposable MongoDB and the Firebase Auth emulator, with recorded or fake AI replies in CI and a separate manual run against the real NVIDIA API. Frontend: Vitest and Playwright at 1280 and 390 px, compared with `design/reference/`. Compiler: a set of good, broken and harmful files.
+Backend: pytest against a real disposable MongoDB, with recorded or fake AI replies in CI and a separate manual run against the real NVIDIA API. Frontend: Vitest and Playwright at 1280 and 390 px, compared with `design/reference/`. Compiler: a set of good, broken and harmful files.

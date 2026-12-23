@@ -1,8 +1,8 @@
 .env
 .env.*
 !.env.example
+!frontend/.env.development
 *service-account*.json
-*firebase-adminsdk*.json
 node_modules/
 .next/
 frontend/out/
@@ -22,3 +22,6 @@ test-results/
 *.out
 *.synctex.gz
 .DS_Store
+
+# Database copies hold personal data
+backups/

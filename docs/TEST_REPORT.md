@@ -1,0 +1,121 @@
+# Test report
+
+## Phase 4: checks on GitHub, 23 Dec 2026
+Every push now runs all of this on GitHub. Real services, except NVIDIA, which is replaced by prepared answers.
+
+| Suite | Result |
+|---|---|
+| Backend | 208 passed, 10 real-AI tests not run |
+| Compiler, inside its real image | 33 passed |
+| Browser tests | 56 passed: 28 at 1280 px, 28 at 390 px |
+| Website unit tests | 11 passed |
+| Types, lint, formatting, builds, packages, secrets, code scan | Clean, apart from the findings accepted in `SECURITY.md` |
+
+New: the content policy blocks foreign scripts and requests, and never blocks the site itself; the API prepares an empty database; `/health` notices a wrong compiler secret; backup and restore; the live-site check against a local copy.
+
+**Not tested:** real AI, Render, Atlas, the deploy job, Safari, Firefox, real phones, screen readers, and many users at once.
+
+## Phase 3: everything together, 23 Dec 2026
+Built site in Chromium, with the real backend, compiler and MongoDB 8.0. **Only NVIDIA was replaced, by a small server with prepared answers** (`frontend/e2e/fake-ai.mjs`). It shows that the parts are joined, not how good the AI is.
+
+| Suite | Result |
+|---|---|
+| Browser tests | 54 passed: 27 at 1280 px, 27 at 390 px |
+| Frontend unit tests | 11 passed |
+| Backend | 204 passed, 10 real-AI tests not run |
+| Types, lint, formatting, static build, `npm audit` | No problems |
+| Compiler | Unchanged since Phase 1, so its 31 tests were not run again |
+
+- **Journeys:** a new account to a downloaded PDF that contains the typed details; one question and skipping it; approve, compare and restore versions; compile error, AI fix, last working PDF; add, compare and remove a template; delete a resume; edit profile; sign out.
+- **Problems:** failed sign-up, wrong password, an email that is taken, a second device; failed load, sort and save; offline and back; two tabs, with both choices; text typed before a crash; a save whose answer got lost; a session that ended; sleeping server and compiler; a second person on the same computer; missing pages.
+- **Layout:** no sideways scrolling on six screens at five widths from 360 to 1440 px.
+- **Accessibility:** axe WCAG 2.2 A and AA rules on eight views, plus keyboard checks. One rule result for the code area was reviewed and set aside, because its text takes focus and scrolls it.
+- **Accounts:** passwords and tokens stored only as hashes and absent from logs; taken emails, also with four sign-ups at once; guessing stopped; expired and ended sessions refused; the owner's new-password script.
+- **Development mode, checked by hand once:** sign-in to a compiled resume with `npm run dev`.
+
+**Not tested:** real AI, Render, Atlas, Safari, Firefox, real phones, screen readers, and many users at once.
+
+## Run the browser tests
+From the repository root:
+
+```bash
+scripts/test-services.sh start
+```
+
+```bash
+cd frontend && npm ci && npm run build:local && npm run check && npm test && npm run e2e
+```
+
+Phase 2 ran 38 of these browser tests on a sample backend, which has since been removed.
+
+## Phase 1: backend and compiler
+
+Phase 1, 23 Dec 2026, on the build machine (Ubuntu 24.04, Python 3.13).
+
+| Suite | Result |
+|---|---|
+| Backend | 191 passed, 10 real-AI tests not run |
+| Compiler | 31 passed |
+| Backend coverage | 94% (measured just before the final Pillow update) |
+| Ruff and mypy (strict), both services | No problems |
+
+Phase 1 used Firebase for sign-in, which has since been replaced. Used for real: MongoDB 8.0, the Firebase emulator, and the compiler image. **AI replies were written by hand in the tests.**
+
+## What was tested
+- **Access:** all 25 private addresses refuse a missing token. Forged, expired, wrongly signed, wrong-project and revoked tokens are refused. One user tried 13 ways to reach another's data and got 404 each time, with the data unchanged.
+- **Sections:** approve, discard, restore, two tabs, five approvals at once, the daily limit under simultaneous requests.
+- **AI handling:** messy, invalid and failed replies; invented and lost details flagged; instructions in pasted text wrapped as data.
+- **Templates:** all three with empty, partial, three-section long, and special-character content.
+- **Resumes:** fill, questions, skip, edit, compile, error line, last working version, undo, repair with 3 attempts.
+- **Import:** PNG, JPG and PDF accepted; wrong, broken, oversized and booby-trapped files refused.
+- **Harmful LaTeX:** seven ways of reading files, four of running commands or writing outside, endless loops, memory and disk bombs.
+
+## Under Render's free limits
+Both images ran with 0.1 CPU and 512 MB each:
+
+| Check | Result |
+|---|---|
+| Backend start | About 22 s |
+| Compiler start | About 10 s |
+| Compile | 2.9 to 3.0 s |
+| Password check (added in Phase 3) | About 0.3 s |
+| Preparing a 4 MB picture | 4.3 s |
+| Idle memory, after use | Backend 72 MB, compiler 39 MB |
+| Reading the service's secret through LaTeX | Failed, as it should |
+
+This imitates Render. It is not Render: waking a sleeping service there adds time.
+
+## Problems found by testing, and fixed
+1. LaTeX could read private files through `\pdfobj` (see `SECURITY.md`).
+2. Every compile ran LaTeX twice for no benefit. Time under limits fell from 6.5 s to 3 s.
+3. Production could start without the Firebase service account and then fail on every request.
+4. Oversized streamed uploads gave the wrong error.
+5. Pillow 12 had known vulnerabilities.
+
+## Not tested
+- **Real AI, for all four jobs.** No key was available. The product goals that depend on it are unproven: 5 histories sorted with nothing invented, and 3 of 5 pictures becoming usable templates.
+- MongoDB Atlas and Render
+- Many users at once
+
+## Run them
+From the repository root:
+
+```bash
+scripts/test-services.sh start
+```
+
+```bash
+cd backend && uv sync && uv run pytest
+```
+
+The compiler tests run inside its image, which `test-services.sh` builds:
+
+```bash
+scripts/test-compiler.sh
+```
+
+Real-AI tests, from `backend/`, with a key in the environment:
+
+```bash
+uv run pytest -m real_ai -s
+```

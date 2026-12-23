@@ -3,23 +3,22 @@
 | Item | Value |
 |---|---|
 | Project | Texume |
-| Last completed phase | 0, Foundation |
-| Current state | **Stopped, waiting for the owner before Phase 1** |
-| Next task | P1-1 compiler, once the owner says to start |
-| Selections | Render (A1, B3), Atlas Free (C1), Google sign-in (E2), no file storage (D1), 60 users, public `DubbakaSathwik/texume`, deploy from `main` (F1) |
-| Application code | None |
-| Tests | No test suite yet; planning trials only, see the Phase 0 handoff |
-| CI | Not created, not yet run on GitHub |
-| Migrations | None |
-| Last checkpoint | Phase 0 pushed to `main` |
+| Last completed phase | 4, Checks, security and deployment files. Not online yet |
+| Current state | **Stopped, waiting for the owner to merge and deploy** |
+| Branch | `phase-4-deployment`, which includes Phases 1 to 3. None is merged |
+| Next task | Owner follows `docs/DEPLOYMENT.md`; then check the live site, and run the real-AI tests |
+| Selections | Render (A1, B3), Atlas Free (C1), email and password sign-in (E1, no Firebase), no file storage (D1), 60 users, public `DubbakaSathwik/texume`, deploy from `main` (F1) |
+| Tests | See `docs/TEST_REPORT.md`. 10 real-AI tests not run |
+| CI | Runs on every push. The deploy job has not run yet |
+| Migrations | `m0001_validators_and_indexes`; run only on throwaway databases |
+| Last checkpoint | Phase 4 handoff |
 
 ## Owner actions
-1. Say "Start Phase 1".
-2. During Phase 1: Firebase project with Google sign-in, and the NVIDIA key through the secure form.
-3. Phase 4: Atlas and Render accounts.
+1. Merge `phase-4-deployment` into `main`. It covers Phases 1 to 4.
+2. Follow `docs/DEPLOYMENT.md`: Atlas, NVIDIA key, Render, deploy hooks, branch protection.
 
 ## Open questions
-Footer name; NVIDIA terms for public use; the Texume name.
+NVIDIA terms for public use; the Texume name; an email service.
 
 ## Blockers
-None for P1-1 to P1-7. Real AI checks in P1-8 to P1-11 need the NVIDIA key.
+Going live needs the owner's Atlas, Render and NVIDIA accounts.

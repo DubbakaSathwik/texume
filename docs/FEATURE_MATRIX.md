@@ -1,11 +1,11 @@
 # Feature matrix
 
-All features are for signed-in users unless noted. Data access is "owner only" throughout. Status for all: **not started**.
+All features are for signed-in users unless noted. Data access is "owner only" throughout. **Status:** F-01 to F-18 are built and joined, and tested together on the test services (Phase 3). AI steps (F-05, F-10, F-13, F-15) are untested with real AI.
 
 | ID | Feature | Req | Screen | API | Data | Planned tests |
 |---|---|---|---|---|---|---|
 | F-01 | Landing page (visitor) | 013 | Landing | none | none | Links work; no claim about hidden features |
-| F-02 | Google sign-in, sign out | 001 | Landing, Templates | `/me` | users | Missing, bad and expired tokens refused; sign out clears data |
+| F-02 | Sign up, sign in and out with email and password | 001 | Landing, Templates | `/auth/*`, `/me` | users, sessions | Wrong, repeated and expired tries refused; sign out clears data |
 | F-03 | Create and edit profile | 002 | Create profile | `/profile` | profiles | Validation; one per user; live preview |
 | F-04 | Paste a history | 003 | My details | `/sections/sort` | sections, ai_usage | Too short, too long, daily limit |
 | F-05 | AI sorting | 003 | My details | `/sections/sort` | sections | Five sample histories; nothing invented or lost; embedded instructions ignored |

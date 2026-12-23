@@ -1,0 +1,36 @@
+% Banner: dark band behind the name
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{textcomp}
+\usepackage{tgtermes}
+\usepackage[margin=18mm]{geometry}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+% Keeps the text readable for ATS software
+\input{glyphtounicode}
+\pdfgentounicode=1
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\raggedbottom
+
+\definecolor{band}{HTML}{4B4237}
+\definecolor{bandtext}{HTML}{FBF8F1}
+\titleformat{\section}{\large\bfseries\raggedright}{}{0pt}{}
+\titlespacing*{\section}{0pt}{14pt}{4pt}
+
+% \resumeheader{name}{role}{contact}
+\newcommand{\resumeheader}[3]{\vspace*{-\dimexpr18mm+\topskip\relax}\nointerlineskip
+  {\setlength{\fboxsep}{0pt}\noindent\makebox[\textwidth][c]{\colorbox{band}{%
+    \begin{minipage}{\paperwidth}\vspace{11mm}\leftskip=18mm\rightskip=18mm plus 1fil
+      \color{bandtext}{\LARGE\bfseries #1\par}\vspace{3pt}#2\par #3\par\vspace{7mm}%
+    \end{minipage}}}\par}}
+
+% \entry{title}{detail}{date}
+\newcommand{\entry}[3]{\par\addvspace{7pt}\textbf{#1}%
+  \if\relax\detokenize{#2}\relax\else, #2\fi
+  \if\relax\detokenize{#3}\relax\else\hfill\mbox{#3}\fi\par\nopagebreak}
+\newcommand{\point}[1]{\par\hangindent=1.2em\hangafter=1\leavevmode
+  \makebox[1.2em][l]{\textbullet}#1\par}
+\newcommand{\items}[1]{#1\par}

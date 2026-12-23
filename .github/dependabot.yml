@@ -1,0 +1,21 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 } # new releases are sometimes withdrawn within days
+    groups: { minor: { update-types: [minor, patch] } }
+  - package-ecosystem: uv
+    directories: [/backend, /compiler]
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    groups: { minor: { update-types: [minor, patch] } }
+  - package-ecosystem: docker
+    directories: [/backend, /compiler]
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+  - package-ecosystem: github-actions
+    directories: [/, /.github/actions/compiler-image]
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    groups: { actions: { patterns: ["*"] } }

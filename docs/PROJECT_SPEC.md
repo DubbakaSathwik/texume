@@ -13,7 +13,7 @@ Texume keeps a person's history separate from the look of their resume. They pas
 
 | ID | Requirement | Class |
 |---|---|---|
-| REQ-001 | Sign in with Google and sign out; each user's data is private | Mandatory |
+| REQ-001 | Sign up and sign in with email and password, and sign out; each user's data is private | Mandatory |
 | REQ-002 | One profile: profile name, target role, full name, email, portfolio, GitHub | Mandatory |
 | REQ-003 | Sort pasted text into Projects, Experience, Education, Tech stack, Certificates, Interests, Hobbies | Mandatory |
 | REQ-004 | Keep old and updated versions; the old one stays active until "Use this version" is pressed | Mandatory |
@@ -51,7 +51,7 @@ Texume keeps a person's history separate from the look of their resume. They pas
 - **BR-4** If template import fails, offer the closest built-in template.
 
 ## Main journeys
-1. **First visit:** landing, Google sign-in, create profile, Templates, My details, paste, approve, choose template, AI fill, editor, download.
+1. **First visit:** landing, sign-up, create profile, Templates, My details, paste, approve, choose template, AI fill, editor, download.
 2. **Returning:** sign in, Templates, continue the last resume or update a section.
 3. **Import:** add a picture or PDF, compare with the original, then keep, edit or retry.
 
@@ -65,7 +65,7 @@ Delete my data (needed before opening to the public), section attachments, attac
 - **A-4** Certificates and the "Certifications" question in AI fill are the same section.
 
 ## Open questions
-- **Q-1** Footer credit: the design says "Sahithi", the product plan is by Dubbaka Sathwik. The design wording stays until the owner decides.
+- **Q-1** Footer credit: the design says "Sahithi", the product plan is by Dubbaka Sathwik. **Decided:** Dubbaka Sathwik.
 - **Q-2** Do NVIDIA's terms allow a public launch on free access?
 - **Q-3** Is the name Texume free to use?
 
