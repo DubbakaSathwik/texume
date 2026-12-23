@@ -1,9 +1,10 @@
 // Runs after "next build", on the finished pages in out/:
 // - adds a content policy to every page, so that only this site's own scripts can run
-// - writes version.json, which shows which commit and which backend the site was built with
+// - adds a compressed copy of every text file, for the backend to send
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { gzipSync } from "node:zlib";
 
 const out = join(import.meta.dirname, "..", "out");
 const api = process.env.NEXT_PUBLIC_API_BASE_URL;
@@ -16,7 +17,7 @@ const policy = (scripts) =>
     "style-src 'self' 'unsafe-inline'", // sizes and colours set by the page and the code editor
     "font-src 'self' data:",
     "img-src 'self' data: blob:",
-    `connect-src 'self' ${api}`,
+    `connect-src 'self'${api === "same-origin" ? "" : ` ${api}`}`,
     "base-uri 'none'",
     "form-action 'none'",
   ].join("; ");
@@ -35,6 +36,12 @@ for (const page of pages) {
   writeFileSync(file, done);
 }
 
-const version = (process.env.RENDER_GIT_COMMIT ?? "local").slice(0, 12);
-writeFileSync(join(out, "version.json"), JSON.stringify({ version, api }));
-console.log(`Finished ${pages.length} pages, version ${version}`);
+const text = readdirSync(out, { recursive: true }).filter((name) =>
+  /\.(html|txt|js|mjs|css|json|svg)$/.test(name),
+);
+for (const name of text) {
+  const whole = readFileSync(join(out, name));
+  const small = gzipSync(whole, { level: 9 });
+  if (small.length < whole.length * 0.9) writeFileSync(join(out, `${name}.gz`), small);
+}
+console.log(`Finished ${pages.length} pages`);

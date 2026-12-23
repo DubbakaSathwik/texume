@@ -46,7 +46,7 @@ jobs:
         run: "! npm run build"
       - name: Build as for the live site
         run: npm run build
-        env: { NEXT_PUBLIC_API_BASE_URL: "https://api.example.com" }
+        env: { NEXT_PUBLIC_API_BASE_URL: "same-origin" }
 
   compiler:
     runs-on: ubuntu-24.04
@@ -54,7 +54,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - uses: ./.github/actions/compiler-image
+      - uses: ./.github/actions/images
       - name: Checks and tests inside the real image
         run: scripts/test-compiler.sh
 
@@ -67,7 +67,7 @@ jobs:
         with: { persist-credentials: false }
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with: { version: "${{ env.UV_VERSION }}" }
-      - uses: ./.github/actions/compiler-image
+      - uses: ./.github/actions/images
       - run: scripts/test-services.sh start
       - run: uv sync --frozen
         working-directory: backend
@@ -75,8 +75,6 @@ jobs:
         working-directory: backend
       - run: uv run pytest -q
         working-directory: backend
-      - name: The backend's own image builds
-        run: docker build backend
 
   browser:
     needs: compiler
@@ -93,13 +91,12 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with: { version: "${{ env.UV_VERSION }}" }
-      - uses: ./.github/actions/compiler-image
+      - uses: ./.github/actions/images
+        with: { app: "true" }
       - run: scripts/test-services.sh start
-      - run: uv sync --frozen
-        working-directory: backend
-      - run: npm ci && npm run build:local
+      - name: The whole app starts, and keeps its keys away from LaTeX
+        run: scripts/test-image.sh
+      - run: npm ci
         working-directory: frontend
       - run: npx playwright install --with-deps chromium
         working-directory: frontend
@@ -120,19 +117,13 @@ jobs:
     concurrency: { group: deploy, cancel-in-progress: false }
     env:
       SITE_URL: ${{ vars.SITE_URL }}
-      HOOK_COMPILER: ${{ secrets.RENDER_HOOK_COMPILER }}
-      HOOK_API: ${{ secrets.RENDER_HOOK_API }}
-      HOOK_SITE: ${{ secrets.RENDER_HOOK_SITE }}
+      HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
     steps:
       - name: Is deployment set up?
         id: ready
         run: |
-          missing=""
-          for name in SITE_URL HOOK_COMPILER HOOK_API HOOK_SITE; do
-            [ -n "${!name}" ] || missing="$missing $name"
-          done
-          if [ -n "$missing" ]; then
-            echo "::warning::Nothing was deployed. Not set yet:$missing. See docs/DEPLOYMENT.md"
+          if [ -z "$SITE_URL" ] || [ -z "$HOOK" ]; then
+            echo "::warning::Nothing was deployed. Set SITE_URL and RENDER_DEPLOY_HOOK, see docs/DEPLOYMENT.md"
           else
             echo "yes=true" >>"$GITHUB_OUTPUT"
           fi
@@ -142,11 +133,9 @@ jobs:
       - name: Ask Render to deploy this exact commit
         if: steps.ready.outputs.yes
         run: |
-          for hook in "$HOOK_COMPILER" "$HOOK_API" "$HOOK_SITE"; do
-            case "$hook" in *\?*) join="&" ;; *) join="?" ;; esac
-            curl --fail --silent --show-error --retry 3 --output /dev/null \
-              --request POST "$hook${join}ref=$GITHUB_SHA"
-          done
+          case "$HOOK" in *\?*) join="&" ;; *) join="?" ;; esac
+          curl --fail --silent --show-error --retry 3 --output /dev/null \
+            --request POST "$HOOK${join}ref=$GITHUB_SHA"
       - name: Wait for it, then check the live site
         if: steps.ready.outputs.yes
         run: node scripts/check-live.mjs "$SITE_URL" "$GITHUB_SHA"

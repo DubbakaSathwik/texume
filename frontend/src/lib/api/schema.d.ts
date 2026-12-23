@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * Health
-         * @description Also wakes the compiler, which sleeps on Render's free plan.
+         * @description Also checks that the compiler answers.
          */
         get: operations["health_health_get"];
         put?: never;

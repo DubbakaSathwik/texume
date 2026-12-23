@@ -1,15 +1,19 @@
 # Architecture
 
 ```
-Browser: static Next.js app (Render Static Site)
-   v  Authorization: Bearer <session token>
-Backend: FastAPI (Render, Docker)
-   |-- MongoDB Atlas       all saved data
-   |-- NVIDIA API          sort, fill, repair, import
-   v  shared secret header
-Compiler: FastAPI + pdfLaTeX (Render, Docker)
-      no database or AI keys; temporary files only
+Browser: static Next.js app
+   v  same address; Authorization: Bearer <session token>
+One Render service (Docker, started by scripts/start.sh)
+   API: FastAPI, user 10002. Also serves the finished website
+      |-- MongoDB Atlas    all saved data
+      |-- NVIDIA API       sort, fill, repair, import
+      v  127.0.0.1:8123, shared secret header
+   Compiler: FastAPI, root, without any keys
+      v
+      pdfLaTeX, user 10001, temporary files only
 ```
+
+If either program stops, the container stops and Render starts a new one. In development the website runs separately on port 3000.
 
 ## Frontend limits
 Static export has no server features: no server actions, route handlers, middleware or runtime rendering. Every private page loads its data from the backend after sign-in. Resume pages use a query parameter (`/editor?id=...`), because dynamic paths are not known at build time.
@@ -99,16 +103,16 @@ See `SECURITY.md` for sign-in, access, compiler isolation, uploads and limits.
 
 | Service | Variable | Secret |
 |---|---|---|
-| Frontend | `NEXT_PUBLIC_API_BASE_URL` | No, public by design. A build stops if it is missing or not `https` |
+| Frontend | `NEXT_PUBLIC_API_BASE_URL` | No. `same-origin` in the image. A build stops if it is missing or unsafe |
 | Backend | `MONGODB_URI`, `NVIDIA_API_KEY`, `COMPILER_SHARED_SECRET` | Yes |
-| Backend | `APP_ENV`, `MONGODB_DB_NAME`, `CORS_ALLOWED_ORIGINS`, `COMPILER_URL`, `AI_TEXT_MODEL`, `AI_VISION_MODEL`, `AI_DAILY_LIMIT`, `ADDRESS_REQUESTS_PER_MINUTE`, `MIGRATE_ON_START` | No |
+| Backend | `APP_ENV`, `MONGODB_DB_NAME`, `CORS_ALLOWED_ORIGINS`, `COMPILER_URL`, `AI_TEXT_MODEL`, `AI_VISION_MODEL`, `AI_DAILY_LIMIT`, `ADDRESS_REQUESTS_PER_MINUTE`, `MIGRATE_ON_START`, `SITE_FOLDER` | No |
 | Compiler | `COMPILER_SHARED_SECRET` | Yes |
 
 ## Checks and deployment
-`.github/workflows/ci.yml` runs on every push: frontend, compiler (inside its real image), backend, browser tests at two sizes, and `security.yml`. On `main`, once all pass, it calls Render's deploy hooks with the exact commit. `scripts/check-live.mjs` then waits for that version and checks the live site. `render.yaml` describes the three services. `frontend/scripts/finish-build.mjs` adds the content policy and `version.json` to each build.
+`.github/workflows/ci.yml` runs on every push: frontend, compiler (inside its real image), backend, browser tests at two sizes, and `security.yml`. On `main`, once all pass, it calls Render's deploy hook with the exact commit. `scripts/check-live.mjs` then waits for that version and checks the live site. `render.yaml` describes the service, and `Dockerfile` builds it. `frontend/scripts/finish-build.mjs` adds the content policy and compressed copies to each build. `scripts/test-image.sh` checks the finished image.
 
 ## Sleeping services
-Free Render services sleep after 15 idle minutes. The app calls the backend's `/health` when it opens, and the backend wakes the compiler. Requests wait until it answers, for up to 2 minutes. After 3 seconds the interface says "Starting the server".
+A free Render service sleeps after 15 idle minutes, and then even the first page waits for it to start. The app calls the backend's `/health` when it opens, which also checks that the compiler answers. Requests wait until it answers, for up to 2 minutes. After 3 seconds the interface says "Starting the server".
 
 ## Sign-in in the browser
 After signing up or in, the backend gives the browser a session token, which `lib/api/account.ts` keeps in local storage and `http.ts` sends with each request. A session lasts 30 days. If the backend refuses it, the person goes back to the landing page and their unsaved text stays. Signing out in one tab signs out the others.

@@ -16,6 +16,7 @@ from app.api import account, resumes, sections, templates
 from app.core import errors
 from app.core.config import Settings
 from app.core.middleware import RateLimiter, RequestMiddleware
+from app.core.site import Site
 from app.repositories import connect, open_store
 from app.services.ai import NvidiaProvider, Provider
 from app.services.compiler import Compiler
@@ -95,6 +96,7 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
         RequestMiddleware,
         limiter=app.state.limiter,
         per_minute=config.address_requests_per_minute,
+        has_site=bool(config.site_folder),
     )
     # Added last, so it is outermost and error replies carry CORS headers too.
     app.add_middleware(
@@ -108,7 +110,7 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
 
     @app.get("/health")
     async def health(request: Request) -> JSONResponse:
-        """Also wakes the compiler, which sleeps on Render's free plan."""
+        """Also checks that the compiler answers."""
         task = asyncio.create_task(request.app.state.compiler.wake())
         request.app.state.background.add(task)
         task.add_done_callback(request.app.state.background.discard)
@@ -124,4 +126,6 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
     for module in (account, sections, templates, resumes):
         api.include_router(module.router)
     app.include_router(api)
+    if config.site_folder:  # last, because it answers every other address
+        app.mount("/", Site(config.site_folder))
     return app

@@ -17,20 +17,15 @@ export default defineConfig({
     { name: "web", use: { viewport: { width: 1280, height: 800 } } },
     { name: "phone", use: { viewport: { width: 390, height: 844 }, hasTouch: true } },
   ],
-  // First: scripts/test-services.sh start, then npm run build:local
+  // First: docker build -t texume . and scripts/test-services.sh start
   webServer: [
     {
-      command: "node scripts/serve.mjs",
-      env: { PORT: String(port) },
-      port,
-      reuseExistingServer: false,
-    },
-    { command: "node e2e/fake-ai.mjs", port: 8200, reuseExistingServer: false },
-    {
-      command: "bash ../scripts/e2e-backend.sh",
-      url: "http://localhost:8000/health",
+      command: "bash ../scripts/e2e-app.sh",
+      url: `http://localhost:${port}/health`,
       timeout: 60_000,
       reuseExistingServer: false,
+      gracefulShutdown: { signal: "SIGTERM", timeout: 15_000 },
     },
+    { command: "node e2e/fake-ai.mjs", port: 8200, reuseExistingServer: false },
   ],
 });

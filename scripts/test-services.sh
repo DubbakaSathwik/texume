@@ -23,7 +23,7 @@ case "${1:-}" in
   start)
     stop
     docker run -d --name texume-test-mongo --tmpfs /data/db -p 127.0.0.1:27018:27017 mongo:8.0 >/dev/null
-    docker image inspect texume-compiler >/dev/null 2>&1 || docker build -t texume-compiler "$root/compiler"
+    docker image inspect texume-compiler >/dev/null 2>&1 || docker build -t texume-compiler --target compiler "$root"
     docker run -d --name texume-test-compiler -p 127.0.0.1:8100:10000 \
       -e PORT=10000 -e COMPILER_SHARED_SECRET="$secret" texume-compiler >/dev/null
     wait_for compiler http://127.0.0.1:8100/health

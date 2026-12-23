@@ -8,9 +8,9 @@ Texume sorts a person's history into sections with AI, fills a LaTeX template fr
 
 | Part | Technology | Host |
 |---|---|---|
-| `frontend/` | Next.js static export, React, TypeScript, Tailwind | Render Static Site |
-| `backend/` | FastAPI, Pydantic, PyMongo Async | Render (Docker) |
-| `compiler/` | FastAPI and pdfLaTeX | Render (Docker) |
+| `frontend/` | Next.js static export, React, TypeScript, Tailwind | Render, one Docker service |
+| `backend/` | FastAPI, Pydantic, PyMongo Async | The same service |
+| `compiler/` | FastAPI and pdfLaTeX | The same service |
 | Data | MongoDB Atlas | Atlas Free |
 | Sign-in | Email and password, kept in MongoDB | Backend |
 | AI | NVIDIA API | NVIDIA |

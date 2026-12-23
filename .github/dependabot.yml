@@ -11,11 +11,11 @@ updates:
     cooldown: { default-days: 7 }
     groups: { minor: { update-types: [minor, patch] } }
   - package-ecosystem: docker
-    directories: [/backend, /compiler]
+    directory: /
     schedule: { interval: monthly }
     cooldown: { default-days: 7 }
   - package-ecosystem: github-actions
-    directories: [/, /.github/actions/compiler-image]
+    directories: [/, /.github/actions/images]
     schedule: { interval: monthly }
     cooldown: { default-days: 7 }
     groups: { actions: { patterns: ["*"] } }

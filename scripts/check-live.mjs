@@ -1,6 +1,6 @@
 // Checks a running copy of Texume from the outside. Changes nothing and needs no account.
 //   node scripts/check-live.mjs https://texume.onrender.com [commit]
-// With a commit, it first waits for the site and the backend to run that commit.
+// With a commit, it first waits for the site to run that commit.
 const site = (process.argv[2] ?? "").replace(/\/$/, "");
 const commit = (process.argv[3] ?? "").slice(0, 12);
 if (!/^https?:\/\//.test(site)) throw new Error("Give the site's address, starting with https://");
@@ -30,14 +30,8 @@ const check = (good, text) => {
   if (!good) process.exitCode = 1;
 };
 
-const built = await until("the site", async () => {
-  const value = await (await get(`${site}/version.json?${Date.now()}`)).json();
-  return { ok: !commit || value.version === commit, value, seen: `version ${value.version}` };
-});
-console.log(`site version ${built.version}, backend ${built.api}`);
-
-const health = await until("the backend", async () => {
-  const answer = await get(`${built.api}/health`);
+const health = await until("the site", async () => {
+  const answer = await get(`${site}/health`);
   const value = await answer.json();
   const ok = answer.ok && (!commit || value.version === commit) && value.compiler !== "starting";
   return { ok, value, seen: JSON.stringify(value) };
@@ -52,19 +46,9 @@ for (const path of ["/", "/templates/", "/my-details/", "/editor/", "/ai-fill/",
 }
 check((await get(`${site}/no-such-page/`)).status === 404, "unknown pages give 404");
 
-const ask = (origin) =>
-  get(`${built.api}/api/v1/me`, {
-    method: "OPTIONS",
-    headers: {
-      Origin: origin,
-      "Access-Control-Request-Method": "GET",
-      "Access-Control-Request-Headers": "authorization",
-    },
-  });
-const allowed = async (origin) => (await ask(origin)).headers.get("access-control-allow-origin");
-check((await allowed(site)) === site, "the backend accepts requests from this site");
-check((await allowed("https://example.com")) === null, "the backend refuses other sites");
-check((await get(`${built.api}/api/v1/me`)).status === 401, "private data needs a sign-in");
+const foreign = await get(`${site}/api/v1/me`, { headers: { Origin: "https://example.com" } });
+check(!foreign.headers.get("access-control-allow-origin"), "other sites cannot read the API");
+check((await get(`${site}/api/v1/me`)).status === 401, "private data needs a sign-in");
 
 if (site.startsWith("https://")) {
   const { headers } = await get(site);
@@ -74,5 +58,5 @@ if (site.startsWith("https://")) {
     ["strict-transport-security", "max-age"],
   ])
     check(headers.get(name)?.includes(value), `header ${name}`);
-  check((await get(`${built.api}/openapi.json`)).status === 404, "the API description is hidden");
+  check((await get(`${site}/openapi.json`)).status === 404, "the API description is hidden");
 }

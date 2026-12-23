@@ -1,0 +1,25 @@
+name: Images
+description: Builds the images, reusing earlier layers when nothing changed
+inputs:
+  app:
+    description: '"true" also builds the whole app as "texume"'
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+    - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      with:
+        context: .
+        target: compiler
+        load: true
+        tags: texume-compiler
+        cache-from: type=gha,scope=compiler
+        cache-to: type=gha,scope=compiler,mode=min
+    - if: inputs.app == 'true'
+      uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      with:
+        context: .
+        load: true
+        tags: texume
+        cache-from: type=gha,scope=compiler

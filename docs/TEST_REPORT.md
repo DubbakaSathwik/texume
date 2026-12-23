@@ -1,5 +1,18 @@
 # Test report
 
+## One service instead of three, 23 Dec 2026
+The browser tests now run against the real combined image, as Render would run it. NVIDIA is still replaced by prepared answers.
+
+| Suite | Result |
+|---|---|
+| Browser tests, against the combined image | 56 passed |
+| Backend | 218 passed, 10 real-AI tests not run |
+| Compiler | 33 passed |
+| Website unit tests | 11 passed |
+| `scripts/test-image.sh` | Passed: production start, pages, LaTeX's user kept out, container stops when a program stops |
+
+With 0.1 CPU and 512 MB, like Render's free plan: ready after 43 s, a PDF in 4 s, 116 MB of memory in use. Two documents made to use up memory were stopped, and `/health` kept answering within 0.2 s.
+
 ## Phase 4: checks on GitHub, 23 Dec 2026
 Every push now runs all of this on GitHub. Real services, except NVIDIA, which is replaced by prepared answers.
 
@@ -39,11 +52,11 @@ Built site in Chromium, with the real backend, compiler and MongoDB 8.0. **Only 
 From the repository root:
 
 ```bash
-scripts/test-services.sh start
+docker build -t texume . && scripts/test-services.sh start
 ```
 
 ```bash
-cd frontend && npm ci && npm run build:local && npm run check && npm test && npm run e2e
+cd frontend && npm ci && npm run check && npm test && npm run e2e
 ```
 
 Phase 2 ran 38 of these browser tests on a sample backend, which has since been removed.

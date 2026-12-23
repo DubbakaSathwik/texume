@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     mongodb_uri: SecretStr
     mongodb_db_name: str
     cors_allowed_origins: Annotated[list[str], NoDecode] = []
+    # The folder of the finished website. Empty when another server shows it, as in development.
+    site_folder: str = ""
     compiler_url: str
     compiler_shared_secret: SecretStr
     nvidia_api_key: SecretStr = SecretStr("")
@@ -35,10 +37,10 @@ class Settings(BaseSettings):
         if "*" in self.cors_allowed_origins:
             raise ValueError("CORS_ALLOWED_ORIGINS must list exact addresses, not *")
         if self.app_env == "production":
-            if not self.cors_allowed_origins:
-                raise ValueError("CORS_ALLOWED_ORIGINS is required")
-            if not self.compiler_url.startswith("https://"):
-                raise ValueError("COMPILER_URL must use https")
+            if not self.site_folder and not self.cors_allowed_origins:
+                raise ValueError("CORS_ALLOWED_ORIGINS or SITE_FOLDER is required")
+            if not self.compiler_url.startswith(("https://", "http://127.0.0.1:")):
+                raise ValueError("COMPILER_URL must use https, or be in the same container")
             if len(self.compiler_shared_secret.get_secret_value()) < 32:
                 raise ValueError("COMPILER_SHARED_SECRET is too short")
         return self

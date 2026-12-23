@@ -56,5 +56,8 @@
 | D-35 | The code scan stops the build when it finds anything | GitHub otherwise shows it as passed |
 | D-36 | Services run in Singapore | A default. Change it in `render.yaml` before the first setup, because Render cannot move a service |
 | D-37 | The footer credits Dubbaka Sathwik | Owner's choice. The files in `design/` keep the original wording |
+| D-38 | One Render service instead of three | Owner: "Combine into one". One address, half the free hours. Accepted: the first page is slow after sleeping, and one less wall around the keys (`SECURITY.md`) |
+| D-39 | The compiler stays its own program, with its own user and no keys | Keeps most of the protection that separate services gave |
+| D-40 | LaTeX may use 250 MB instead of 400 MB, at low priority | It shares 512 MB and 0.1 CPU with the API |
 
-Superseded: Firebase, Clerk, Vite and Google Cloud Run from the first plan.
+Superseded: D-31 now uses one deploy hook. Separate Render services. Firebase, Clerk, Vite and Google Cloud Run from the first plan.
