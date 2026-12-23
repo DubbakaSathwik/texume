@@ -9,7 +9,7 @@ Merge `phase-4-deployment` into `main` on GitHub. The checks run. The deploy ste
 
 ## 2. Database (Atlas)
 1. Create a project called `texume`, then a **Free** cluster. Choose Singapore, the region that `render.yaml` uses, or change both.
-2. **Database Access**: add a user with an automatically generated password. Under specific privileges, give it `readWrite` on the database `texume` only.
+2. **Database Access**: add a user with an automatically generated password. Under specific privileges, give it two roles, both on the database `texume` only: `readWrite` for the data, and `dbAdmin` to set the rules for each collection.
 3. **Network Access**: add `0.0.0.0/0`. This lets Render in, and leaves the password as the only lock, so use the generated one. Step 9 narrows it.
 4. **Connect**, then **Drivers**: copy the connection string and put the user's password in it. Keep it for step 4.
 
@@ -82,7 +82,7 @@ node scripts/check-live.mjs https://texume.onrender.com
 scripts/backup.sh save
 ```
 
-**Restore** goes into a new database name, so nothing is overwritten. The database user needs `readWrite` on that name too. To use it, set `MONGODB_DB_NAME` in Render to the new name:
+**Restore** goes into a new database name, so nothing is overwritten. The database user needs `readWrite` and `dbAdmin` on that name too. To use it, set `MONGODB_DB_NAME` in Render to the new name:
 
 ```bash
 scripts/backup.sh restore backups/FILE.gz texume_restored
@@ -101,6 +101,7 @@ scripts/backup.sh restore backups/FILE.gz texume_restored
 |---|---|
 | Nothing for up to a minute | The service is waking |
 | `"status": "degraded"` | The database does not answer. Check `MONGODB_URI` and Network Access |
+| The API does not start, and its log says `not allowed to do action [collMod]` | The database user lacks `dbAdmin` on `texume` (step 2) |
 | `"compiler": "starting"` that never changes | `COMPILER_URL` is wrong, or the compiler is down |
 | `"compiler": "wrong_secret"` | `COMPILER_SHARED_SECRET` differs between the two services |
 | Fine, but the site cannot connect | `CORS_ALLOWED_ORIGINS` or `NEXT_PUBLIC_API_BASE_URL` is wrong |
