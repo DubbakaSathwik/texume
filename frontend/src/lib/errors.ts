@@ -1,10 +1,10 @@
-import { ApiError } from "@/lib/api";
+import { ApiError } from "@/lib/api/types";
 
 /** Plain words for a problem, ready to show. */
 export function explain(error: unknown): string {
   if (!(error instanceof ApiError)) return "Something went wrong. Try again.";
-  if (error.status === 0) return "You are offline. Check your connection and try again.";
-  return error.message;
+  const [detail] = Object.values(error.fields);
+  return detail ? `${error.message} ${detail}.` : error.message;
 }
 
 export const hasCode = (error: unknown, ...codes: string[]) =>

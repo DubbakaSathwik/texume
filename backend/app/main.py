@@ -88,7 +88,11 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
     app = FastAPI(title="Texume API", version="1", lifespan=lifespan, **docs)
     app.state.limiter = RateLimiter()
     _add_error_handlers(app)
-    app.add_middleware(RequestMiddleware, limiter=app.state.limiter)
+    app.add_middleware(
+        RequestMiddleware,
+        limiter=app.state.limiter,
+        per_minute=config.address_requests_per_minute,
+    )
     # Added last, so it is outermost and error replies carry CORS headers too.
     app.add_middleware(
         CORSMiddleware,

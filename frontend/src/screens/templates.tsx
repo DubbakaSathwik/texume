@@ -27,7 +27,7 @@ import { useLoad } from "@/lib/use-load";
 export const Templates = () => <Gate>{(me) => <TemplatesView me={me} />}</Gate>;
 
 const ACCEPT = ".png,.jpg,.jpeg,.pdf";
-const MAX_FILE = 8 * 1024 * 1024;
+const MAX_FILE = 8_000_000;
 
 export function fileProblem(file: { name: string; size: number }): string {
   if (!/\.(png|jpe?g|pdf)$/i.test(file.name)) return "Use a PNG, JPG or PDF file.";

@@ -17,7 +17,6 @@ log = logging.getLogger("texume")
 MAX_BODY = 1_000_000
 MAX_IMPORT_BODY = 8_000_000
 IMPORT_PATH = "/api/v1/templates/import"
-ADDRESS_LIMIT = 300  # requests per minute
 
 
 class RateLimiter:
@@ -47,9 +46,10 @@ class _TooLarge(HTTPException):
 
 
 class RequestMiddleware:
-    def __init__(self, app: ASGIApp, limiter: RateLimiter) -> None:
+    def __init__(self, app: ASGIApp, limiter: RateLimiter, per_minute: int) -> None:
         self.app = app
         self.limiter = limiter
+        self.per_minute = per_minute
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -102,7 +102,7 @@ class RequestMiddleware:
 
         length = headers.get(b"content-length", b"0")
         try:
-            if not self.limiter.allow(f"ip:{address[:64]}", ADDRESS_LIMIT):
+            if not self.limiter.allow(f"ip:{address[:64]}", self.per_minute):
                 await fail(429, "too_many_requests", "Too many requests. Wait a minute.")
             elif not length.isdigit() or int(length) > limit:
                 await fail(413, "too_large", "That is too large to send.")

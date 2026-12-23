@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { FilesDemo, TemplateDemo } from "@/components/landing-demos";
+import { ReturnProblem } from "@/components/return-problem";
 import { SignIn } from "@/components/sign-in";
 import { FileIcon, Plus } from "@/components/icons";
 import { Thumb } from "@/components/thumb";
@@ -55,6 +56,7 @@ const pad = "px-24 py-64 web:px-56 web:py-104";
 export function Landing() {
   return (
     <div className="overflow-clip bg-cream">
+      <ReturnProblem />
       <header className="flex items-center justify-between gap-16 px-24 py-14 web:px-56 web:py-22">
         <Wordmark />
         <nav aria-label="Main" className="hidden gap-30 text-[15px] font-medium wide:flex">

@@ -1,4 +1,19 @@
-import { expect, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { test as base, expect, type Page } from "@playwright/test";
+
+export { expect, type Page };
+
+/** Each test is a new person with a new address, so tests do not share data or limits. */
+export const test = base.extend<{ email: string }>({
+  email: async ({}, provide) => provide(`${randomUUID().slice(0, 12)}@example.com`),
+  context: async ({ context, email }, provide) => {
+    await context.addInitScript((value) => {
+      if (!localStorage.getItem("texume-emulator-email"))
+        localStorage.setItem("texume-emulator-email", value);
+    }, email);
+    await provide(context);
+  },
+});
 
 export const isPhone = (page: Page) => page.viewportSize()!.width < 600;
 
@@ -20,23 +35,23 @@ export async function noSidewaysScroll(page: Page) {
   expect(extra, "the page scrolls sideways").toBeLessThanOrEqual(0);
 }
 
-export async function fail(
-  page: Page,
-  method: string,
-  status: number,
-  code: string,
-  message = code,
-) {
-  await page.evaluate(
-    (value) => localStorage.setItem("texume-demo-fail", value),
-    JSON.stringify({ [method]: { status, code, message } }),
+/** Makes one kind of request fail the way the backend does, until `recover`. */
+export async function fail(page: Page, path: RegExp, status: number, code: string, message = code) {
+  await page.route(path, (route) =>
+    route.request().method() === "OPTIONS"
+      ? route.fallback()
+      : route.fulfill({
+          status,
+          headers: { "access-control-allow-origin": "http://localhost:3100" },
+          json: { error: { code, message, request_id: "test" } },
+        }),
   );
 }
-export const recover = (page: Page) =>
-  page.evaluate(() => localStorage.removeItem("texume-demo-fail"));
+export const recover = (page: Page) => page.unrouteAll({ behavior: "wait" });
 
 export const HISTORY =
-  "Built Weather Desk, a live city forecast app. Web intern at Campus Lab. Python, React, MongoDB.";
+  "Weather Desk, live demo. Shows city forecasts from a public API. Web intern at Campus Lab, " +
+  "built the event sign-up pages. Python, React, MongoDB.";
 
 export async function signUp(page: Page) {
   await page.goto("/");
@@ -53,7 +68,7 @@ export async function addDetails(page: Page) {
   await page.goto("/my-details");
   await page.getByLabel("Paste your whole history").fill(HISTORY);
   await page.getByRole("button", { name: "AI add to sections" }).click();
-  await expect(page.getByText("Three sections updated.")).toBeVisible();
+  await expect(page.getByText("Three sections updated.")).toBeVisible({ timeout: 10_000 });
   for (const title of ["Projects", "Experience", "Tech stack"]) {
     const row = page.getByRole("button", { name: `${title} Updated` });
     if ((await row.getAttribute("aria-expanded")) === "false") await row.click();
@@ -65,8 +80,17 @@ export async function addDetails(page: Page) {
 export async function openEditor(page: Page, template = "Classic") {
   await page.goto("/templates");
   await page.getByRole("button", { name: new RegExp(`^${template}`) }).click();
-  await expect(page.getByRole("status").filter({ hasText: /^Compiled$/ })).toBeVisible();
+  await compiled(page);
 }
 
 /** Our own messages, without the hidden one Next.js adds to every page. */
 export const problem = (page: Page) => page.locator("[role=alert]:not(#__next-route-announcer__)");
+
+export const compiled = (page: Page) =>
+  expect(page.getByRole("status").filter({ hasText: /^Compiled$/ })).toBeVisible({
+    timeout: 20_000,
+  });
+
+export const saved = (page: Page) => expect(page.getByText("Saved", { exact: true })).toBeVisible();
+
+export const code = (page: Page) => page.getByRole("textbox", { name: "LaTeX code" });

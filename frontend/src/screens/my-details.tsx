@@ -9,6 +9,7 @@ import { ChevronDown, Close } from "@/components/icons";
 import { Button, iconButton, Problem, Segmented, Tag, textLink, WaitingBar } from "@/components/ui";
 import { ago } from "@/lib/ago";
 import { api, type Kind, type Me, type Section } from "@/lib/api";
+import { clearDraft, readDraft, writeDraft } from "@/lib/drafts";
 import { explain, hasCode } from "@/lib/errors";
 import { useSession } from "@/lib/session";
 import { useAutosave } from "@/lib/use-autosave";
@@ -30,7 +31,8 @@ function Drawer({ me }: { me: Me }) {
 
   const all = sections.data ?? [];
   const waiting = all.filter((s) => s.pending);
-  const open = picked ?? waiting[0]?.kind ?? "education";
+  const unsaved = all.find((s) => readDraft(`section:${s.kind}`, s.active?.text ?? ""));
+  const open = picked ?? (unsaved ?? waiting[0])?.kind ?? "education";
 
   useEffect(() => heading.current?.focus(), []);
   useEffect(() => {
@@ -178,20 +180,51 @@ function Details({
   const [which, setWhich] = useState<"old" | "new">("new");
   const showing = pending && (which === "new" || !active) ? "new" : "old";
 
-  const [text, setText] = useState(active?.text ?? "");
+  const draftKey = `section:${kind}`;
+  // Text from last time that never reached the server
+  const [unsaved] = useState(() => readDraft(draftKey, active?.text ?? ""));
+  const [text, setText] = useState(unsaved?.text ?? active?.text ?? "");
   const [draft, setDraft] = useState<string | null>(null); // edits to the updated version
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
 
-  const latest = useRef(section);
-  useEffect(() => {
-    latest.current = section;
-  });
-  const autosave = useAutosave(async (value) => {
-    const saved = await api.saveSection(kind, value, latest.current.revision);
+  // What our text is based on. For text from last time, only the revision is known.
+  const latest = useRef(
+    unsaved ? { ...section, active: null, revision: unsaved.revision } : section,
+  );
+  const keep = (saved: Section) => {
     latest.current = saved;
     onChange(saved);
+  };
+  const fetchNow = async () => (await api.sections()).find((s) => s.kind === kind)!;
+  const autosave = useAutosave({
+    draft: draftKey,
+    revision: () => latest.current.revision,
+    save: async (value) => {
+      try {
+        keep(await api.saveSection(kind, value, latest.current.revision));
+      } catch (error) {
+        if (!hasCode(error, "changed_elsewhere")) throw error;
+        // It may be our own earlier save, whose answer got lost.
+        const now = await fetchNow();
+        if (now.active?.text === value) keep(now);
+        // Or only the updated version changed, for example because sorting just finished.
+        else if (now.active?.text === latest.current.active?.text)
+          keep(await api.saveSection(kind, value, now.revision));
+        else throw error;
+      }
+    },
   });
+  const { change, pending: unsent } = autosave;
+  useEffect(() => {
+    if (unsaved) change(unsaved.text);
+  }, [change, unsaved]);
+
+  // The list can change around us: sorting adds an updated version to this section.
+  const { revision } = section;
+  useEffect(() => {
+    if (revision > latest.current.revision && !unsent()) latest.current = section;
+  }, [revision, section, unsent]);
 
   const act = async (work: (revision: number) => Promise<Section>) => {
     setBusy(true);
@@ -199,8 +232,7 @@ function Details({
     try {
       if (!(await autosave.flush())) return;
       const saved = await work(latest.current.revision);
-      latest.current = saved;
-      onChange(saved);
+      keep(saved);
       setText(saved.active?.text ?? "");
       setDraft(null);
     } catch (error) {
@@ -212,10 +244,9 @@ function Details({
 
   const reload = async () => {
     try {
-      const fresh = (await api.sections()).find((s) => s.kind === kind)!;
+      const fresh = await fetchNow();
       autosave.drop();
-      latest.current = fresh;
-      onChange(fresh);
+      keep(fresh);
       setText(fresh.active?.text ?? "");
       setDraft(null);
       setFailure(null);
@@ -224,9 +255,19 @@ function Details({
     }
   };
 
+  const keepMine = async () => {
+    try {
+      keep(await fetchNow()); // only its revision matters; our text is still waiting
+      await autosave.flush();
+    } catch (error) {
+      setFailure(error);
+    }
+  };
+
   const value = showing === "new" ? (draft ?? pending!.text) : text;
   const problem = failure ?? autosave.error;
   const stale = hasCode(problem, "changed_elsewhere");
+  const typed = autosave.error !== null; // our text is waiting, so there are two to choose from
 
   return (
     <>
@@ -299,16 +340,25 @@ function Details({
       {problem !== null ? (
         <Problem
           action={
-            <Button
-              onClick={() =>
-                stale ? void reload() : failure ? setFailure(null) : void autosave.flush()
-              }
-            >
-              {stale ? "Reload" : failure ? "Dismiss" : "Try again"}
-            </Button>
+            <span className="flex flex-wrap gap-8">
+              {stale && typed && <Button onClick={() => void keepMine()}>Keep mine</Button>}
+              <Button
+                onClick={() =>
+                  stale ? void reload() : failure ? setFailure(null) : void autosave.flush()
+                }
+              >
+                {stale
+                  ? typed
+                    ? "Use the other one"
+                    : "Reload"
+                  : failure
+                    ? "Dismiss"
+                    : "Try again"}
+              </Button>
+            </span>
           }
         >
-          {explain(problem)}
+          {stale ? "This section was changed in another tab or device." : explain(problem)}
           {failure === null && !stale && " Your text is still here."}
         </Problem>
       ) : (
@@ -402,7 +452,7 @@ function PastePanel({
 }) {
   const { refresh } = useSession();
   const [step, setStep] = useState<"paste" | "sorting" | "done">("paste");
-  const [text, setText] = useState("");
+  const [text, setText] = useState(() => readDraft("paste", "")?.text ?? "");
   const [count, setCount] = useState(0);
   const [lost, setLost] = useState<string[]>([]);
   const [failure, setFailure] = useState("");
@@ -415,6 +465,7 @@ function PastePanel({
       setCount(result.updated.length);
       setLost(result.not_placed);
       setText("");
+      clearDraft("paste");
       setStep("done");
       onSorted(result.updated);
     } catch (error) {
@@ -433,7 +484,10 @@ function PastePanel({
             <textarea
               value={text}
               maxLength={40000}
-              onChange={(event) => setText(event.target.value)}
+              onChange={(event) => {
+                setText(event.target.value);
+                writeDraft("paste", { text: event.target.value, revision: 0 });
+              }}
               placeholder="Projects, jobs, studies, skills. Any order, any style."
               className="h-72 w-full resize-none rounded-[10px] bg-muted px-14 py-11 text-[16px] leading-[1.5] font-normal text-ground placeholder:text-cream web:text-[15px]"
             />

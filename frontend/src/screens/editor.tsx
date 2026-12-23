@@ -10,6 +10,7 @@ import { ArrowLeft } from "@/components/icons";
 import { PdfView } from "@/components/pdf-view";
 import { Button, ButtonLink, iconButton, Problem, textLink, WaitingBar } from "@/components/ui";
 import { api, ApiError, type LatexError, type Me, type Pdf, type Resume } from "@/lib/api";
+import { readDraft } from "@/lib/drafts";
 import { explain, hasCode } from "@/lib/errors";
 import { useSession } from "@/lib/session";
 import { useAutosave } from "@/lib/use-autosave";
@@ -45,7 +46,10 @@ type Busy = "" | "compiling" | "repairing" | "undoing" | "downloading";
 function Workspace({ first, me }: { first: Resume; me: Me }) {
   const { refresh } = useSession();
   const editor = useRef<EditorHandle>(null);
-  const latest = useRef(first);
+  const draftKey = `resume:${first.id}`;
+  // Text from last time that never reached the server
+  const [unsaved] = useState(() => readDraft(draftKey, first.tex));
+  const latest = useRef(unsaved ? { ...first, revision: unsaved.revision } : first);
   const [resume, setResume] = useState(first);
   const [busy, setBusy] = useState<Busy>("compiling");
   const [pdf, setPdf] = useState<(Pdf & { old: boolean }) | null>(null);
@@ -60,10 +64,24 @@ function Workspace({ first, me }: { first: Resume; me: Me }) {
     setResume(next);
   }, []);
 
-  const autosave = useAutosave(async (tex) => {
-    keep(await api.saveResume(first.id, tex, latest.current.revision));
+  const autosave = useAutosave({
+    draft: draftKey,
+    revision: () => latest.current.revision,
+    save: async (tex) => {
+      if (!tex.trim())
+        throw new ApiError(422, "empty", "The document is empty. Undo to bring it back.");
+      try {
+        keep(await api.saveResume(first.id, tex, latest.current.revision));
+      } catch (error) {
+        if (!hasCode(error, "changed_elsewhere")) throw error;
+        // It may be our own earlier save, whose answer got lost.
+        const now = await api.resume(first.id);
+        if (now.tex !== tex) throw error;
+        keep(now);
+      }
+    },
   });
-  const { flush } = autosave;
+  const { flush, change } = autosave;
 
   const showErrors = useCallback((found: LatexError[]) => {
     setErrors(found);
@@ -105,12 +123,13 @@ function Workspace({ first, me }: { first: Resume; me: Me }) {
 
   useEffect(() => {
     let current = true;
+    if (unsaved) change(unsaved.text);
     const timer = setTimeout(() => void compile().finally(() => current && setBusy("")));
     return () => {
       current = false;
       clearTimeout(timer);
     };
-  }, [compile]);
+  }, [compile, change, unsaved]);
 
   const recompile = () => {
     if (!busy) void run("compiling", compile);
@@ -150,6 +169,12 @@ function Workspace({ first, me }: { first: Resume; me: Me }) {
       autosave.drop();
       keep(fresh);
       editor.current?.replace(fresh.tex);
+      await compile();
+    });
+
+  const keepMine = () =>
+    run("compiling", async () => {
+      keep(await api.resume(first.id)); // only its revision matters; our text is still waiting
       await compile();
     });
 
@@ -253,16 +278,23 @@ function Workspace({ first, me }: { first: Resume; me: Me }) {
         <div className="flex-none px-24 pb-12 web:px-20">
           <Problem
             action={
-              <Button
-                onClick={() =>
-                  stale ? void reload() : autosave.error ? void flush() : recompile()
-                }
-              >
-                {stale ? "Reload" : "Try again"}
-              </Button>
+              stale ? (
+                <span className="flex flex-wrap gap-8">
+                  <Button disabled={busy !== ""} onClick={() => void keepMine()}>
+                    Keep mine
+                  </Button>
+                  <Button disabled={busy !== ""} onClick={() => void reload()}>
+                    Use the other one
+                  </Button>
+                </span>
+              ) : (
+                <Button onClick={() => (autosave.error ? void flush() : recompile())}>
+                  Try again
+                </Button>
+              )
             }
           >
-            {explain(problem)}
+            {stale ? "This resume was changed in another tab or device." : explain(problem)}
             {autosave.error !== null && !stale && " Your changes are still here."}
           </Problem>
         </div>
@@ -282,7 +314,7 @@ function Workspace({ first, me }: { first: Resume; me: Me }) {
           <div className="min-h-0 flex-1">
             <CodeEditor
               ref={editor}
-              initial={first.tex}
+              initial={unsaved?.text ?? first.tex}
               onChange={(text) => {
                 setNotice("");
                 autosave.change(text);

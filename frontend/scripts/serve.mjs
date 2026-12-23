@@ -7,6 +7,7 @@ const root = join(import.meta.dirname, "..", "out");
 const port = Number(process.env.PORT ?? 3000);
 const types = {
   ".html": "text/html; charset=utf-8",
+  ".txt": "text/plain; charset=utf-8", // page data for moving between screens
   ".js": "text/javascript",
   ".mjs": "text/javascript",
   ".css": "text/css",

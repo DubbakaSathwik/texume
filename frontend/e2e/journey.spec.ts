@@ -1,5 +1,4 @@
 import { readFileSync } from "node:fs";
-import { expect, test } from "@playwright/test";
 import {
   addDetails,
   HISTORY,
@@ -9,6 +8,10 @@ import {
   openEditor,
   shot,
   signUp,
+  compiled,
+  expect,
+  saved,
+  test,
 } from "./helpers";
 
 test("from sign-in to a downloaded PDF", async ({ page }) => {
@@ -41,7 +44,7 @@ test("from sign-in to a downloaded PDF", async ({ page }) => {
   await page
     .getByLabel("Education", { exact: true })
     .fill("### B.E. Computer Science | Campus | 2028");
-  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await saved(page);
 
   await openEditor(page);
   await shot(page, "editor-empty");
@@ -58,17 +61,25 @@ test("from sign-in to a downloaded PDF", async ({ page }) => {
   await expect(page.getByRole("complementary")).toContainText("Python basics, Campus Lab");
   await shot(page, "fill-done");
   await page.getByRole("link", { name: "Open in editor" }).click();
-  await expect(page.getByRole("status").filter({ hasText: /^Compiled$/ })).toBeVisible();
+  await compiled(page);
   await shot(page, "editor-filled");
   if (isPhone(page)) {
     await page.getByRole("button", { name: "preview" }).click();
     await shot(page, "editor-preview");
   }
   await expect(page.getByRole("figure", { name: "Resume preview" })).toContainText("Weather Desk");
+  for (const typed of ["Asha Rao", "asha.example.com", "Python basics, Campus Lab", "2028"])
+    await expect(page.getByRole("figure", { name: "Resume preview" })).toContainText(typed);
   await noSidewaysScroll(page);
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download PDF" }).filter({ visible: true }).click();
-  expect((await download).suggestedFilename()).toBe("Asha-Rao-resume.pdf");
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("Asha-Rao-resume.pdf");
+  expect(
+    readFileSync(await file.path())
+      .subarray(0, 5)
+      .toString(),
+  ).toBe("%PDF-");
 
   await page.goto("/templates");
   await expect(page.getByRole("heading", { name: "Pick up where you left off" })).toBeVisible();
@@ -80,11 +91,15 @@ test("from sign-in to a downloaded PDF", async ({ page }) => {
 test("a one-question fill, and skipping it", async ({ page }) => {
   await signUp(page);
   await addDetails(page);
+  await page.getByRole("button", { name: "Projects" }).click();
+  await page.getByLabel("Projects", { exact: true }).fill("### Weather Desk | Live demo | 2026");
+  await saved(page);
   await page.getByRole("button", { name: "Experience" }).click();
   await page.getByLabel("Experience", { exact: true }).fill("### Web intern | Campus Lab | 2026");
+  await saved(page);
   await page.getByRole("button", { name: "Education Empty" }).click();
   await page.getByLabel("Education", { exact: true }).fill("### B.E. | Campus | 2028");
-  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await saved(page);
   await openEditor(page, "Banner");
   await page.getByRole("link", { name: "AI fill" }).filter({ visible: true }).click();
   await page.getByRole("button", { name: "Continue" }).click();
@@ -100,12 +115,12 @@ test("an updated section waits for approval, and old versions come back", async 
   await addDetails(page);
   await page.getByRole("button", { name: "Projects" }).click();
   await page.getByLabel("Projects", { exact: true }).fill("### Old project | Mine | 2025");
-  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await saved(page);
   await page
     .getByRole("button", { name: "Add more" })
     .or(page.getByLabel("Paste your whole history"))
     .click();
-  await page.getByLabel("Paste your whole history").fill(HISTORY);
+  await page.getByLabel("Paste your whole history").fill(`${HISTORY} (no year)`);
   await page.getByRole("button", { name: "AI add to sections" }).click();
   await expect(page.getByLabel("Projects, updated version")).toHaveValue(/Weather Desk/);
   await expect(page.getByText("Not found in your text: 2026")).toBeVisible();
@@ -133,7 +148,10 @@ test("a broken document shows its line, and AI fixes it", async ({ page }) => {
   const code = page.getByRole("textbox", { name: "LaTeX code" });
   await code.click();
   await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press("ArrowUp"); // to the \end{document} line; LaTeX ignores what follows
+  await page.keyboard.press("Home");
   await page.keyboard.type("\\badcommand");
+  await page.keyboard.press("Enter");
   await page
     .getByRole("button", { name: "Compile", exact: true })
     .filter({ visible: true })
@@ -167,7 +185,10 @@ test("adding, comparing and removing a template", async ({ page }) => {
   await expect(page.getByText("Reading the layout")).toBeVisible();
   await expect(page.getByRole("dialog", { name: "Does it match?" })).toBeVisible();
   await shot(page, "import-compare");
-  await page.getByRole("button", { name: "Keep for later" }).click();
+  await expect(page.getByRole("figure", { name: "The rebuilt template" })).toContainText(/\w/);
+  await page.getByRole("button", { name: "Use it now" }).click();
+  await compiled(page);
+  await page.goto("/templates");
   await page.getByRole("button", { name: "Remove my look" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Remove", exact: true }).click();
   await expect(page.getByRole("button", { name: /^my look/ })).toHaveCount(0);

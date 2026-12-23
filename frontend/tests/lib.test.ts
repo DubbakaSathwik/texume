@@ -1,16 +1,19 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ago } from "@/lib/ago";
 import { ApiError } from "@/lib/api";
-import templates from "@/lib/demo/templates.json";
 import { explain, hasCode } from "@/lib/errors";
+import { settingsProblem } from "@/lib/settings-check";
 import { plain, sheetSections } from "@/lib/tex";
 import { initials } from "@/components/account-menu";
 import { checkProfile } from "@/screens/create-profile";
 import { fileProblem } from "@/screens/templates";
 
+const filled = readFileSync(new URL("./filled.tex", import.meta.url), "utf8");
+
 describe("reading LaTeX back for the page picture", () => {
   it("finds the sections of a real filled template", () => {
-    const sections = sheetSections(templates.classic.filled);
+    const sections = sheetSections(filled);
     expect(sections.map((s) => s.title)).toEqual(
       expect.arrayContaining(["Projects", "Experience", "Education", "Tech stack"]),
     );
@@ -18,7 +21,7 @@ describe("reading LaTeX back for the page picture", () => {
     expect(sections[0]!.lines[0]!.text).toMatch(/^Weather Desk/);
   });
   it("ignores the preamble and returns nothing for an empty document", () => {
-    expect(sheetSections(templates.classic.empty)).toEqual([]);
+    expect(sheetSections(filled.split("\\section{Projects}")[0]!)).toEqual([]);
     expect(sheetSections("")).toEqual([]);
   });
   it("keeps escaped characters and drops markup", () => {
@@ -26,6 +29,33 @@ describe("reading LaTeX back for the page picture", () => {
     expect(
       sheetSections("\\begin{document}\n\\section{A}\n\\entry{X \\{1\\}}{}{2026}")[0]!.lines,
     ).toEqual([{ text: "X {1}", date: "2026" }]);
+  });
+});
+
+describe("build settings", () => {
+  const good = {
+    NEXT_PUBLIC_API_BASE_URL: "https://api.example.com",
+    NEXT_PUBLIC_FIREBASE_API_KEY: "a",
+    NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: "b",
+    NEXT_PUBLIC_FIREBASE_PROJECT_ID: "c",
+    NEXT_PUBLIC_FIREBASE_APP_ID: "d",
+  };
+  it("stops a build that would not work", () => {
+    expect(settingsProblem(good)).toBe("");
+    expect(settingsProblem({ ...good, NEXT_PUBLIC_FIREBASE_APP_ID: "" })).toMatch(/APP_ID/);
+    for (const url of ["http://api.example.com", "https://api.example.com/", "api.example.com"])
+      expect(settingsProblem({ ...good, NEXT_PUBLIC_API_BASE_URL: url })).toMatch(/https/);
+  });
+  it("never lets the pretend sign-in reach a real site", () => {
+    const emulator = { NEXT_PUBLIC_FIREBASE_EMULATOR: "http://127.0.0.1:9099" };
+    expect(settingsProblem({ ...good, ...emulator })).toMatch(/local work only/);
+    expect(
+      settingsProblem({
+        ...good,
+        ...emulator,
+        NEXT_PUBLIC_API_BASE_URL: "http://localhost:8000",
+      }),
+    ).toBe("");
   });
 });
 
@@ -55,7 +85,8 @@ describe("profile checks", () => {
 
 describe("small helpers", () => {
   it("explains problems in plain words", () => {
-    expect(explain(new ApiError(0, "offline", "x"))).toMatch(/offline/);
+    const invalid = new ApiError(422, "invalid_request", "Check this.", { tex: "Too long" });
+    expect(explain(invalid)).toBe("Check this. Too long.");
     expect(explain(new ApiError(429, "ai_limit", "Come back tomorrow."))).toBe(
       "Come back tomorrow.",
     );

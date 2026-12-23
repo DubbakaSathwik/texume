@@ -34,7 +34,15 @@ export class ApiError extends Error {
 /** Every request the screens can make. Names and shapes follow the backend's API. */
 export interface Api {
   signIn(): Promise<void>;
+  /** Finishes a sign-in that left the page. True when somebody just came back from it. */
+  finishSignIn(): Promise<boolean>;
   signOut(): Promise<void>;
+  /** The signed-in person's ID, or null */
+  user(): Promise<string | null>;
+  /** Also hears about signing in or out in another tab */
+  watchUser(changed: (id: string | null) => void): () => void;
+  /** Starts a sleeping server early */
+  wake(): Promise<void>;
   /** null when nobody is signed in */
   me(): Promise<Me | null>;
   saveProfile(profile: Profile): Promise<Profile>;

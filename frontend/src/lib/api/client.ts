@@ -1,0 +1,83 @@
+import {
+  currentUser,
+  finishRedirect,
+  signInWithGoogle,
+  signOutOfGoogle,
+  watchUser,
+} from "./account";
+import { json, pdf, request, wake } from "./http";
+import type { Api, Question, Repair, Resume, ResumeSummary, Section, Template } from "./types";
+
+const AI_WAIT = 300_000; // AI may think, answer badly, and be asked again
+const id = encodeURIComponent;
+
+export const client: Api = {
+  signIn: signInWithGoogle,
+  finishSignIn: finishRedirect,
+  signOut: signOutOfGoogle,
+  user: currentUser,
+  watchUser,
+  wake,
+
+  me: async () => ((await currentUser()) ? json("/me") : null),
+  saveProfile: (profile) => json("/profile", { method: "PUT", json: profile }),
+
+  sections: () => json<Section[]>("/sections"),
+  sort: (text) => json("/sections/sort", { method: "POST", json: { text }, wait: AI_WAIT }),
+  saveSection: (kind, text, revision) =>
+    json(`/sections/${kind}`, { method: "PUT", json: { text, revision } }),
+  approve: (kind, revision, text) =>
+    json(`/sections/${kind}/approve`, { method: "POST", json: { revision, text } }),
+  discard: (kind, revision) =>
+    json(`/sections/${kind}/discard`, { method: "POST", json: { revision } }),
+  restore: (kind, revision, version) =>
+    json(`/sections/${kind}/restore`, { method: "POST", json: { revision, version } }),
+
+  templates: () => json<Template[]>("/templates"),
+  importTemplate: (file, name) =>
+    json(`/templates/import?name=${id(name)}`, { method: "POST", file, wait: AI_WAIT }),
+  previewTemplate: async (template) =>
+    (await pdf(`/templates/${id(template)}/preview`, "GET")).blob(),
+  deleteTemplate: async (template) => {
+    await request(`/templates/${id(template)}`, { method: "DELETE" });
+  },
+
+  resumes: async () => (await json<{ items: ResumeSummary[] }>("/resumes?size=50")).items,
+  createResume: (template) =>
+    json<Resume>("/resumes", { method: "POST", json: { template_id: template } }),
+  resume: (resume) => json<Resume>(`/resumes/${id(resume)}`),
+  saveResume: (resume, tex, revision) =>
+    json(`/resumes/${id(resume)}`, { method: "PUT", json: { tex, revision } }),
+  deleteResume: async (resume) => {
+    await request(`/resumes/${id(resume)}`, { method: "DELETE" });
+  },
+  undo: (resume, revision) =>
+    json(`/resumes/${id(resume)}/undo`, { method: "POST", json: { revision } }),
+  compile: async (resume, version = "current") => {
+    const answer = await pdf(`/resumes/${id(resume)}/compile?version=${version}`, "POST");
+    return {
+      blob: await answer.blob(),
+      pages: Number(answer.headers.get("X-Page-Count") ?? 1),
+      revision: Number(answer.headers.get("X-Resume-Revision") ?? 0),
+    };
+  },
+  repair: (resume, revision) =>
+    json<Repair>(`/resumes/${id(resume)}/repair`, {
+      method: "POST",
+      json: { revision },
+      wait: AI_WAIT,
+    }),
+  checkFill: async (resume, sections) =>
+    (
+      await json<{ questions: Question[] }>(`/resumes/${id(resume)}/fill/check`, {
+        method: "POST",
+        json: { sections },
+      })
+    ).questions,
+  fill: (resume, sections, answers, revision) =>
+    json(`/resumes/${id(resume)}/fill`, {
+      method: "POST",
+      json: { sections, answers, revision },
+      wait: AI_WAIT,
+    }),
+};

@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     ai_text_model: str = "nvidia/nemotron-3.5-super-vl-120b-a12b"
     ai_vision_model: str = "nvidia/nemotron-3.5-super-vl-120b-a12b"
     ai_daily_limit: int = 30
+    address_requests_per_minute: int = 300
 
     @field_validator("cors_allowed_origins", mode="before")
     @classmethod

@@ -1,6 +1,5 @@
 import { AxeBuilder } from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
-import { addDetails, HISTORY, openEditor, signUp } from "./helpers";
+import { addDetails, expect, HISTORY, openEditor, type Page, signUp, test } from "./helpers";
 
 test.use({ contextOptions: { reducedMotion: "reduce" } });
 
@@ -29,7 +28,7 @@ test("every screen passes the automatic accessibility rules", async ({ page }) =
   await page.getByLabel("Paste your whole history").fill(HISTORY);
   await check(page, "my details");
   await page.getByRole("button", { name: "AI add to sections" }).click();
-  await expect(page.getByText("Three sections updated.")).toBeVisible();
+  await expect(page.getByText("Three sections updated.")).toBeVisible({ timeout: 10_000 });
   await check(page, "sorted details");
   await addDetails(page);
   await openEditor(page);

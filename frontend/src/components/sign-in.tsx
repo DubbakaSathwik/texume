@@ -2,9 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { explain } from "@/lib/errors";
+import { explain, hasCode } from "@/lib/errors";
 import { useSession } from "@/lib/session";
 import { Dialog } from "./dialog";
+import { WakingNote } from "./gate";
 import { Button } from "./ui";
 
 /** Signs in, or goes straight to the app when the visitor is already signed in. */
@@ -22,9 +23,9 @@ export function SignIn({ children, className }: { children: ReactNode; className
     try {
       await signIn();
     } catch (error) {
-      setFailure(explain(error));
-      setBusy(false);
+      if (!hasCode(error, "cancelled")) setFailure(explain(error));
     }
+    setBusy(false);
   };
 
   return (
@@ -37,6 +38,7 @@ export function SignIn({ children, className }: { children: ReactNode; className
       >
         {me ? "Open Texume" : busy ? "Signing in" : children}
       </button>
+      {busy && <WakingNote />}
       {failure && (
         <Dialog title="Sign-in did not work" onClose={() => setFailure("")}>
           <p role="alert" className="text-[16px] leading-[1.5]">

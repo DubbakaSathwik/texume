@@ -1,21 +1,32 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { clearDraft, writeDraft } from "./drafts";
 
 export type SaveState = "saved" | "waiting" | "saving" | "failed";
 
+type Target = {
+  /** Where unsaved text waits in this browser */
+  draft: string;
+  /** The server's revision that the text is based on */
+  revision: () => number;
+  save: (text: string) => Promise<void>;
+};
+
+const WAIT = 900;
+
 /**
  * Saves text shortly after typing stops, one request at a time.
- * A failed save keeps the text and is tried again on the next change, or when the
- * connection returns.
+ * A failed save keeps the text. It is tried again on the next change, when the connection
+ * returns, or when the page is next opened.
  */
-export function useAutosave(save: (text: string) => Promise<void>, wait = 900) {
+export function useAutosave(target: Target) {
   const [state, setState] = useState<SaveState>("saved");
   const [error, setError] = useState<unknown>(null);
   const text = useRef<string | null>(null); // what still needs saving
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const running = useRef<Promise<boolean> | null>(null);
-  const latest = useRef(save);
+  const latest = useRef(target);
   useEffect(() => {
-    latest.current = save;
+    latest.current = target;
   });
 
   /** Saves now. Resolves to false when something could not be saved. */
@@ -24,12 +35,17 @@ export function useAutosave(save: (text: string) => Promise<void>, wait = 900) {
     // Without this, the work below would end before its promise is stored in `running`.
     if (!running.current && text.current === null) return Promise.resolve(true);
     running.current ??= (async () => {
+      const { draft, revision } = latest.current;
       try {
         while (text.current !== null) {
           const sending: string = text.current;
           setState("saving");
-          await latest.current(sending);
-          if (text.current === sending) text.current = null;
+          await latest.current.save(sending);
+          if (text.current === sending) {
+            text.current = null;
+            clearDraft(draft);
+          } else if (text.current !== null)
+            writeDraft(draft, { text: text.current, revision: revision() });
         }
         setState("saved");
         setError(null);
@@ -48,34 +64,35 @@ export function useAutosave(save: (text: string) => Promise<void>, wait = 900) {
   const change = useCallback(
     (value: string) => {
       text.current = value;
+      const { draft, revision } = latest.current;
+      writeDraft(draft, { text: value, revision: revision() });
       setState("waiting");
       clearTimeout(timer.current);
-      timer.current = setTimeout(() => void flush(), wait);
+      timer.current = setTimeout(() => void flush(), WAIT);
     },
-    [flush, wait],
+    [flush],
   );
 
   /** Forgets unsaved text, for example after loading a newer version. */
   const drop = useCallback(() => {
     clearTimeout(timer.current);
     text.current = null;
+    clearDraft(latest.current.draft);
     setState("saved");
     setError(null);
   }, []);
 
   useEffect(() => {
     const online = () => text.current !== null && void flush();
-    const leaving = (event: BeforeUnloadEvent) => {
-      if (text.current !== null) event.preventDefault();
-    };
     window.addEventListener("online", online);
-    window.addEventListener("beforeunload", leaving);
     return () => {
       window.removeEventListener("online", online);
-      window.removeEventListener("beforeunload", leaving);
       if (text.current !== null) void flush(); // moving to another screen
     };
   }, [flush]);
 
-  return { state, error, change, flush, drop };
+  /** True while some text is not on the server yet. */
+  const pending = useCallback(() => text.current !== null, []);
+
+  return { state, error, change, flush, drop, pending };
 }
