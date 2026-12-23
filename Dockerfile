@@ -11,7 +11,7 @@ COPY frontend ./
 ENV NEXT_PUBLIC_API_BASE_URL=same-origin NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
-FROM ubuntu:24.04 AS compiler
+FROM ubuntu:26.04 AS compiler
 RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       ca-certificates python3 python3-venv \
