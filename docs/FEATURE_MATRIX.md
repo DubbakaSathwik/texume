@@ -1,6 +1,6 @@
 # Feature matrix
 
-All features are for signed-in users unless noted. Data access is "owner only" throughout. Status for all: **not started**.
+All features are for signed-in users unless noted. Data access is "owner only" throughout. **Status:** the backend for F-02 to F-16 is built and tested, but AI steps (F-05, F-10, F-13, F-15) are untested with real AI. No screens exist yet.
 
 | ID | Feature | Req | Screen | API | Data | Planned tests |
 |---|---|---|---|---|---|---|

@@ -1,0 +1,48 @@
+[project]
+name = "texume-backend"
+version = "0.1.0"
+description = "Texume API"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+  "fastapi>=0.168,<0.169",
+  "uvicorn>=0.58,<0.59",
+  "pydantic>=2.14,<3",
+  "pydantic-settings>=2,<3",
+  "pymongo>=4.20,<5",
+  "firebase-admin>=7.8,<8",
+  "httpx>=0.28,<1",
+  "pillow>=13,<14",
+  "pypdfium2>=5.16,<6",
+  "dnspython>=2,<3",
+]
+
+[dependency-groups]
+dev = ["pytest>=9,<10", "pytest-cov>=7,<8", "ruff>=0.17,<0.18", "mypy>=2.5,<3"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-m 'not real_ai'"
+markers = ["real_ai: calls the real NVIDIA API; run with -m real_ai"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "ASYNC"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
+
+[tool.mypy]
+strict = true
+files = ["app", "migrations"]
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["firebase_admin.*", "pypdfium2.*"]
+ignore_missing_imports = true

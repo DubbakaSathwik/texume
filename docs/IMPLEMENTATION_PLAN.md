@@ -1,6 +1,6 @@
 # Implementation plan
 
-Stop after each phase for the owner. Status: `done`, `next`, `todo`.
+Stop after each phase for the owner. Status: `done`, `todo`, or as written.
 
 ## Phase 0: Foundation
 | Task | Status |
@@ -13,18 +13,18 @@ Stop after each phase for the owner. Status: `done`, `next`, `todo`.
 ## Phase 1: Backend
 | Task | Needs | Done when | Status |
 |---|---|---|---|
-| P1-1 Compiler service and Dockerfile | none | Good, broken and harmful file tests pass | todo |
-| P1-2 Three templates and escaping | P1-1 | Compile with short, long, missing and special-character content | todo |
-| P1-3 Backend skeleton: settings, errors, logging, limits, CORS, health | none | Starts, tests pass | todo |
-| P1-4 Migrations, validators, indexes | P1-3 | Run twice safely on a real MongoDB | todo |
-| P1-5 Firebase token checks | P1-3 | Missing, bad, expired and revoked tokens refused | todo |
-| P1-6 Repositories and access rules | P1-4, P1-5 | User A cannot read, change or delete B's data; direct-access check works | todo |
-| P1-7 Profile and section endpoints, approve and discard | P1-6 | Version rules tested | todo |
-| P1-8 AI provider, daily limit, fact check | P1-6 | Works with a fake provider; real call tested once a key exists | todo |
-| P1-9 AI sorting | P1-7, P1-8 | Five histories, nothing invented or lost | todo |
-| P1-10 Resumes, fill and compile endpoints | P1-2, P1-8 | Filled resume compiles | todo |
-| P1-11 AI repair and template import | P1-10 | 3-attempt limit; fallback works; samples tried | todo |
-| P1-12 Backend docs and Phase 1 handoff | all | `DATABASE.md`, `SECURITY.md`, `TEST_REPORT.md`, `.env.example` | todo |
+| P1-1 Compiler service and Dockerfile | none | Good, broken and harmful file tests pass | done |
+| P1-2 Three templates and escaping | P1-1 | Compile with short, long, missing and special-character content | done |
+| P1-3 Backend skeleton: settings, errors, logging, limits, CORS, health | none | Starts, tests pass | done |
+| P1-4 Migrations, validators, indexes | P1-3 | Run twice safely on a real MongoDB | done |
+| P1-5 Firebase token checks | P1-3 | Missing, bad, expired and revoked tokens refused | done |
+| P1-6 Repositories and access rules | P1-4, P1-5 | User A cannot read, change or delete B's data; direct-access check works | done |
+| P1-7 Profile and section endpoints, approve and discard | P1-6 | Version rules tested | done |
+| P1-8 AI provider, daily limit, fact check | P1-6 | Works with a fake provider; real call tested once a key exists | built, real AI untested |
+| P1-9 AI sorting | P1-7, P1-8 | Five histories, nothing invented or lost | built, real AI untested |
+| P1-10 Resumes, fill and compile endpoints | P1-2, P1-8 | Filled resume compiles | done |
+| P1-11 AI repair and template import | P1-10 | 3-attempt limit; fallback works; samples tried | built, real AI untested |
+| P1-12 Backend docs and Phase 1 handoff | all | `DATABASE.md`, `SECURITY.md`, `TEST_REPORT.md`, `.env.example` | done |
 
 ## Phase 2: Frontend
 Foundation and tokens; shared components; six screens for web and mobile; added controls (Certificates, Compile, "Use this version", sign out); all states; accessibility; static build.

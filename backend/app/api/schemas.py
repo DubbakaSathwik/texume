@@ -1,0 +1,229 @@
+"""Shapes of requests and replies. Unknown request fields are refused."""
+
+import re
+from datetime import datetime
+from typing import Annotated, Any, Literal
+
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field
+
+from app.models.content import TITLES, Flag, Kind
+from app.repositories.base import Doc
+from app.services.filling import Question
+from app.services.latex_text import safe_url
+
+
+def _tidy(value: object) -> object:
+    return " ".join(value.split()) if isinstance(value, str) else value
+
+
+def _text(value: str) -> str:
+    if "\x00" in value:
+        raise ValueError("contains a character that cannot be saved")
+    return value.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _email(value: str) -> str:
+    if not re.fullmatch(r"[^@\s<>\"']+@[^@\s<>\"']+\.[^@\s<>\"'.]+", value):
+        raise ValueError("Enter an email address like name@example.com")
+    return value
+
+
+def _web(value: str) -> str:
+    if value and (safe_url(value) is None or re.search(r"\s", value)):
+        raise ValueError("Enter a web address like example.com")
+    return value
+
+
+Tidy = BeforeValidator(_tidy)
+Text = AfterValidator(_text)
+Url = Annotated[str, Tidy, Text, AfterValidator(_web), Field(max_length=300)]
+SectionText = Annotated[str, Text, Field(max_length=20_000)]
+Tex = Annotated[str, Text, Field(min_length=1, max_length=100_000)]
+Revision = Annotated[int, Field(ge=0, le=2**31)]
+
+
+class In(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ProfileIn(In):
+    profile_name: Annotated[str, Tidy, Text, Field(min_length=1, max_length=80)]
+    target_role: Annotated[str, Tidy, Text, Field(max_length=120)] = ""
+    full_name: Annotated[str, Tidy, Text, Field(min_length=1, max_length=120)]
+    email: Annotated[str, Tidy, Text, AfterValidator(_email), Field(max_length=320)]
+    portfolio_url: Url = ""
+    github_url: Url = ""
+
+
+class ProfileOut(BaseModel):
+    profile_name: str
+    target_role: str
+    full_name: str
+    email: str
+    portfolio_url: str
+    github_url: str
+
+
+class MeOut(BaseModel):
+    email: str
+    name: str
+    profile: ProfileOut | None
+    ai_actions_left: int
+    ai_actions_per_day: int
+
+
+class SectionEditIn(In):
+    text: SectionText
+    revision: Revision
+
+
+class ApproveIn(In):
+    revision: Revision
+    text: SectionText | None = None  # set when the user edited the updated version first
+
+
+class RevisionIn(In):
+    revision: Revision
+
+
+class RestoreIn(In):
+    revision: Revision
+    version: Annotated[int, Field(ge=1)]
+
+
+class SortIn(In):
+    text: Annotated[str, Text, Field(min_length=1, max_length=40_000)]
+
+
+class VersionOut(BaseModel):
+    text: str
+    source: str
+    version: int
+    saved_at: datetime
+
+
+class PendingOut(BaseModel):
+    text: str
+    flags: list[Flag]
+    created_at: datetime
+
+
+class SectionOut(BaseModel):
+    kind: Kind
+    title: str
+    file_name: str
+    active: VersionOut | None = None
+    pending: PendingOut | None = None
+    history: list[VersionOut] = []
+    revision: int = 0
+
+
+class SortOut(BaseModel):
+    updated: list[SectionOut]
+    not_placed: list[str]
+
+
+class TemplateOut(BaseModel):
+    id: str
+    name: str
+    description: str = ""
+    built_in: bool
+    revision: int = 0
+
+
+class TemplateDetail(TemplateOut):
+    preamble: str
+    section_order: list[Kind] = []
+
+
+class TemplateEditIn(In):
+    revision: Revision
+    name: Annotated[str, Tidy, Text, Field(min_length=1, max_length=80)] | None = None
+    preamble: Annotated[str, Text, Field(min_length=1, max_length=60_000)] | None = None
+
+
+class ResumeIn(In):
+    template_id: Annotated[str, Field(min_length=1, max_length=40)]
+
+
+class ResumeEditIn(In):
+    tex: Tex
+    revision: Revision
+
+
+class ResumeSummary(BaseModel):
+    id: str
+    template_id: str
+    template_name: str
+    compile_status: Literal["never", "ok", "failed"]
+    created_at: datetime
+    updated_at: datetime
+
+
+class ResumeOut(ResumeSummary):
+    tex: str
+    can_undo: bool
+    has_working_version: bool
+    flags: list[Flag]
+    revision: int
+
+
+class ResumeList(BaseModel):
+    items: list[ResumeSummary]
+    has_more: bool
+
+
+class FillCheckIn(In):
+    sections: Annotated[list[Kind], Field(min_length=1, max_length=7)]
+
+
+class FillCheckOut(BaseModel):
+    questions: list[Question]
+
+
+class FillIn(FillCheckIn):
+    revision: Revision
+    answers: Annotated[
+        dict[
+            Annotated[str, Field(max_length=60)],
+            Annotated[str, Text, Field(max_length=2_000)],
+        ],
+        Field(max_length=20),
+    ] = {}
+
+
+class RepairOut(BaseModel):
+    resume: ResumeOut
+    fixed: bool
+    attempts: int
+    errors: list[dict[str, Any]]
+
+
+def section_out(kind: Kind, doc: Doc | None) -> SectionOut:
+    base = {"kind": kind, "title": TITLES[kind], "file_name": kind.value.replace("_", "-") + ".md"}
+    if not doc:
+        return SectionOut.model_validate(base)
+    names = ("active", "pending", "history", "revision")
+    return SectionOut.model_validate({**base, **{name: doc[name] for name in names}})
+
+
+def summary(doc: Doc) -> dict[str, Any]:
+    return {
+        "id": str(doc["_id"]),
+        "template_id": doc["template"]["id"],
+        "template_name": doc["template"]["name"],
+        **{name: doc[name] for name in ("compile_status", "created_at", "updated_at")},
+    }
+
+
+def resume_out(doc: Doc) -> ResumeOut:
+    return ResumeOut.model_validate(
+        {
+            **summary(doc),
+            "tex": doc["tex"],
+            "can_undo": doc["previous_tex"] is not None,
+            "has_working_version": doc["last_good_tex"] is not None,
+            "flags": doc["flags"],
+            "revision": doc["revision"],
+        }
+    )

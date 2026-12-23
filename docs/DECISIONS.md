@@ -32,5 +32,10 @@
 | D-11 | Rate limits held in memory | Only one backend instance; moves to MongoDB if there are ever more |
 | D-12 | Editor uses CodeMirror | Works on phones, where the editor must also work |
 | D-13 | Handoffs report on MongoDB and access rules in place of the prompt's Supabase, RLS and R2 headings | Those services are not in this stack |
+| D-14 | Well-shaped section text is filled without AI | Faster, uses no daily action, cannot invent anything |
+| D-15 | LaTeX runs as a separate system user | Tests showed that LaTeX's own file setting can be bypassed |
+| D-16 | A template is a preamble defining five commands | One writer serves every template, including imported ones |
+| D-17 | Compiler image on Ubuntu 24.04 | Same LaTeX version as the tests; Debian's package server was not reachable from the build machine |
+| D-18 | A separate `texume` cloud environment for development | Keeps the NVIDIA key apart from the owner's other projects |
 
 Superseded: Clerk, Vite and Google Cloud Run from the first plan.
