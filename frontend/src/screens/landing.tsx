@@ -28,6 +28,10 @@ const QUESTIONS = [
     "It is told to use only your text. Texume then checks names, numbers and dates against what you wrote, marks anything it cannot find, and waits for you to approve each section.",
   ],
   [
+    "Where does my text go?",
+    "Your account and resumes are saved in Texume's database, and only you can open them. When you use an AI button, the text or picture it works on is sent to NVIDIA's AI service. Leave out anything you do not want to share, such as ID numbers.",
+  ],
+  [
     "Can I bring my own template?",
     "Yes. Upload an image or PDF and AI rebuilds the layout as LaTeX that you can edit.",
   ],

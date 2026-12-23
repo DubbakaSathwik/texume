@@ -332,3 +332,20 @@ test("the main screens work from the keyboard", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(account).toBeFocused();
 });
+
+test("only the site's own scripts can run", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() => {
+    const script = document.createElement("script");
+    script.textContent = "document.title = 'taken over'";
+    document.body.append(script);
+  });
+  await expect(page).not.toHaveTitle("taken over");
+  const blocked = await page.evaluate(() =>
+    fetch("https://example.com/").then(
+      () => false,
+      () => true,
+    ),
+  );
+  expect(blocked).toBe(true);
+});

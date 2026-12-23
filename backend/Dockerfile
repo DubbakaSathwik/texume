@@ -11,5 +11,5 @@ COPY migrations ./migrations
 ENV PATH="/srv/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 USER texume
 
-# Migrations are run on purpose, not at every start: python -m migrations.run
+# Set MIGRATE_ON_START=true to run pending migrations before the service starts.
 CMD ["sh", "-c", "exec uvicorn app.main:create_app --factory --host 0.0.0.0 --port ${PORT:-10000} --no-access-log"]

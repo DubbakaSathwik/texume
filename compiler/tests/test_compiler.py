@@ -1,12 +1,13 @@
 """Good, broken and harmful documents, compiled by the real pdfLaTeX."""
 
 import concurrent.futures
+import contextlib
 import os
 import re
-import subprocess
 import tempfile
 from pathlib import Path
 
+import pypdfium2
 import pytest
 from fastapi.testclient import TestClient
 
@@ -33,10 +34,14 @@ def send(client, tex: str):
     return client.post("/compile", json={"tex": tex}, headers=HEADERS)
 
 
-def pdf_text(data: bytes, tmp_path: Path) -> str:
-    path = tmp_path / "out.pdf"
-    path.write_bytes(data)
-    return subprocess.run(["pdftotext", str(path), "-"], capture_output=True, text=True).stdout
+def pdf_text(data: bytes) -> str:
+    with contextlib.closing(pypdfium2.PdfDocument(data)) as pdf:
+        return "\n".join(page.get_textpage().get_text_bounded() for page in pdf)
+
+
+@pytest.mark.parametrize(("headers", "caller"), [(HEADERS, "known"), ({}, "unknown")])
+def test_health_tells_our_backend_apart(client, headers, caller):
+    assert client.get("/health", headers=headers).json() == {"status": "ok", "caller": caller}
 
 
 def test_good_document_gives_a_readable_pdf(client, tmp_path):
@@ -44,7 +49,7 @@ def test_good_document_gives_a_readable_pdf(client, tmp_path):
     assert response.status_code == 200
     assert response.headers["content-type"] == "application/pdf"
     assert response.headers["x-page-count"] == "1"
-    assert "Hello Asha" in pdf_text(response.content, tmp_path)
+    assert "Hello Asha" in pdf_text(response.content)
 
 
 def test_page_count(client):
@@ -109,7 +114,7 @@ def test_cannot_read_files_outside_its_folder(client, secret_file, tmp_path, nam
     preamble = "\\usepackage{verbatim}\\pdfcompresslevel=0 \\pdfobjcompresslevel=0"
     response = send(client, doc("start " + READS[name] % secret_file + " end", preamble))
     if response.status_code == 200:
-        text = pdf_text(response.content, tmp_path)
+        text = pdf_text(response.content)
         assert b"TOPSECRET" not in response.content
         assert "TOPSECRET" not in text
         middle = re.sub(r"\s", "", text).split("start")[1].split("end")[0]

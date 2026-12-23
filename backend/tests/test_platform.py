@@ -3,6 +3,7 @@
 import ast
 import asyncio
 import logging
+import time
 import uuid
 from pathlib import Path
 
@@ -24,7 +25,8 @@ APP = Path(__file__).parent.parent / "app"
 def test_health(http):
     response = http.get("/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    assert response.json()["status"] == "ok"
+    assert response.json()["version"] == "local"
 
 
 def test_health_says_when_the_database_is_down(ai):
@@ -33,6 +35,35 @@ def test_health_says_when_the_database_is_down(ai):
         response = client.get("/health")
     assert response.status_code == 503
     assert "127.0.0.1" not in response.text
+
+
+@pytest.mark.parametrize(("secret", "state"), [(None, "ready"), ("x" * 32, "wrong_secret")])
+def test_health_tells_whether_the_compiler_accepts_us(ai, settings, secret, state):
+    changes = {"mongodb_db_name": settings.mongodb_db_name}
+    if secret:
+        changes["compiler_shared_secret"] = secret
+    with TestClient(create_app(make_settings(**changes), ai)) as client:
+        for _ in range(50):
+            found = client.get("/health").json()["compiler"]
+            if found != "starting":
+                break
+            time.sleep(0.1)
+    assert found == state
+
+
+def test_the_service_can_prepare_a_new_database_itself(ai):
+    name = f"texume_test_{uuid.uuid4().hex[:8]}"
+    ready = make_settings(mongodb_db_name=name, migrate_on_start=True)
+    try:
+        for _ in range(2):  # the second start has nothing left to do
+            with TestClient(create_app(ready, ai)) as client:
+                assert client.get("/health").status_code == 200
+        with MongoClient(MONGO) as mongo:
+            assert "one_account_per_email" in mongo[name].users.index_information()
+            assert mongo[name].schema_migrations.count_documents({}) == 1
+    finally:
+        with MongoClient(MONGO) as mongo:
+            mongo.drop_database(name)
 
 
 def test_cors_allows_only_the_site(http):

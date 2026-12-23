@@ -63,8 +63,10 @@ def create_app(secret: str | None = None) -> FastAPI:
         return response
 
     @app.get("/health")
-    async def health() -> dict[str, str]:
-        return {"status": "ok"}
+    async def health(x_compiler_secret: Annotated[str, Header()] = "") -> dict[str, str]:
+        """Tells our backend whether both services have the same secret."""
+        known = hmac.compare_digest(x_compiler_secret.encode(), shared_secret.encode())
+        return {"status": "ok", "caller": "known" if known else "unknown"}
 
     @app.post("/compile")
     async def compile_document(

@@ -30,6 +30,7 @@ class Compiler:
             timeout=httpx.Timeout(180, connect=10),
         )
         self._last_wake = 0.0
+        self.state = "starting"  # or "ready", or "wrong_secret"
 
     async def close(self) -> None:
         await self._client.aclose()
@@ -40,9 +41,10 @@ class Compiler:
             return
         self._last_wake = time.monotonic()
         try:
-            await self._client.get("/health", timeout=90)
-        except httpx.HTTPError:
-            return
+            caller = (await self._client.get("/health", timeout=90)).json()["caller"]
+            self.state = "ready" if caller == "known" else "wrong_secret"
+        except (httpx.HTTPError, ValueError, KeyError, TypeError):
+            self.state = "starting"
 
     async def compile(self, tex: str) -> CompileResult:
         starting = AppError(

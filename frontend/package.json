@@ -7,13 +7,13 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build && node scripts/finish-build.mjs",
     "preview": "node scripts/serve.mjs",
     "types": "bash scripts/api-types.sh",
     "check": "tsc --noEmit && eslint . && prettier --check .",
     "test": "vitest run",
     "e2e": "playwright test",
-    "build:local": "node --env-file=.env.development node_modules/next/dist/bin/next build"
+    "build:local": "node --env-file=.env.development node_modules/next/dist/bin/next build && node --env-file=.env.development scripts/finish-build.mjs"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",

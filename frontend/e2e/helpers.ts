@@ -1,7 +1,22 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test as base, type Page } from "@playwright/test";
 
-export { expect, test, type Page };
+/** Every test also fails if the content policy blocks something the site itself needs. */
+export const test = base.extend<{ policy: void }>({
+  policy: [
+    async ({ context }, provide, info) => {
+      const blocked: string[] = [];
+      context.on("console", (message) => {
+        if (/Content Security Policy/i.test(message.text())) blocked.push(message.text());
+      });
+      await provide();
+      if (!info.title.startsWith("only the site's own scripts")) expect(blocked).toEqual([]);
+    },
+    { auto: true },
+  ],
+});
+
+export { expect, type Page };
 
 export const PASSWORD = "a long enough password";
 

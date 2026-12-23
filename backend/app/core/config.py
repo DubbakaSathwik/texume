@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     ai_vision_model: str = "nvidia/nemotron-3.5-super-vl-120b-a12b"
     ai_daily_limit: int = 30
     address_requests_per_minute: int = 300
+    # Render's free plan has no separate step for migrations, so the live service runs them itself.
+    migrate_on_start: bool = False
+    render_git_commit: str = "local"  # set by Render
 
     @field_validator("cors_allowed_origins", mode="before")
     @classmethod

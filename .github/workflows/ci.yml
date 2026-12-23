@@ -1,0 +1,152 @@
+name: Checks
+
+on:
+  push:
+    branches: ["**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  # Never stop a run on main halfway, because it also deploys.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  UV_VERSION: "0.14.0"
+  NODE_VERSION: "22"
+
+jobs:
+  security:
+    uses: ./.github/workflows/security.yml
+    permissions:
+      contents: read
+      security-events: write
+
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { version: "${{ env.UV_VERSION }}" }
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - name: Types match the backend's API
+        run: npm run types && git diff --exit-code src/lib/api/schema.d.ts
+      - name: A build without settings is refused
+        run: "! npm run build"
+      - name: Build as for the live site
+        run: npm run build
+        env: { NEXT_PUBLIC_API_BASE_URL: "https://api.example.com" }
+
+  compiler:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/compiler-image
+      - name: Checks and tests inside the real image
+        run: scripts/test-compiler.sh
+
+  backend:
+    needs: compiler # so that its image comes from the cache
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { version: "${{ env.UV_VERSION }}" }
+      - uses: ./.github/actions/compiler-image
+      - run: scripts/test-services.sh start
+      - run: uv sync --frozen
+        working-directory: backend
+      - run: uv run ruff check . && uv run ruff format --check . && uv run mypy
+        working-directory: backend
+      - run: uv run pytest -q
+        working-directory: backend
+      - name: The backend's own image builds
+        run: docker build backend
+
+  browser:
+    needs: compiler
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix: { size: [web, phone] }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { version: "${{ env.UV_VERSION }}" }
+      - uses: ./.github/actions/compiler-image
+      - run: scripts/test-services.sh start
+      - run: uv sync --frozen
+        working-directory: backend
+      - run: npm ci && npm run build:local
+        working-directory: frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - run: npx playwright test --project=${{ matrix.size }} --trace off
+        working-directory: frontend
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: browser-${{ matrix.size }}
+          path: frontend/test-results
+          retention-days: 7
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: [security, frontend, compiler, backend, browser]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    concurrency: { group: deploy, cancel-in-progress: false }
+    env:
+      SITE_URL: ${{ vars.SITE_URL }}
+      HOOK_COMPILER: ${{ secrets.RENDER_HOOK_COMPILER }}
+      HOOK_API: ${{ secrets.RENDER_HOOK_API }}
+      HOOK_SITE: ${{ secrets.RENDER_HOOK_SITE }}
+    steps:
+      - name: Is deployment set up?
+        id: ready
+        run: |
+          missing=""
+          for name in SITE_URL HOOK_COMPILER HOOK_API HOOK_SITE; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::warning::Nothing was deployed. Not set yet:$missing. See docs/DEPLOYMENT.md"
+          else
+            echo "yes=true" >>"$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.ready.outputs.yes
+        with: { persist-credentials: false }
+      - name: Ask Render to deploy this exact commit
+        if: steps.ready.outputs.yes
+        run: |
+          for hook in "$HOOK_COMPILER" "$HOOK_API" "$HOOK_SITE"; do
+            case "$hook" in *\?*) join="&" ;; *) join="?" ;; esac
+            curl --fail --silent --show-error --retry 3 --output /dev/null \
+              --request POST "$hook${join}ref=$GITHUB_SHA"
+          done
+      - name: Wait for it, then check the live site
+        if: steps.ready.outputs.yes
+        run: node scripts/check-live.mjs "$SITE_URL" "$GITHUB_SHA"

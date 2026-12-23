@@ -19,6 +19,9 @@ from app.core.middleware import RateLimiter, RequestMiddleware
 from app.repositories import connect, open_store
 from app.services.ai import NvidiaProvider, Provider
 from app.services.compiler import Compiler
+from migrations.run import migrate
+
+log = logging.getLogger("texume")
 
 
 def _request_id(request: Request) -> str:
@@ -66,6 +69,8 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         client, db = connect(config.mongodb_uri.get_secret_value(), config.mongodb_db_name)
+        if config.migrate_on_start:  # a failure stops the start, so Render keeps the old version
+            log.info("migrations run=%s", await migrate(db))
         state = app.state
         state.store = open_store(db, config.ai_daily_limit)
         state.compiler = Compiler(config)
@@ -108,7 +113,12 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
         request.app.state.background.add(task)
         task.add_done_callback(request.app.state.background.discard)
         healthy = await request.app.state.store.healthy()
-        return JSONResponse({"status": "ok" if healthy else "degraded"}, 200 if healthy else 503)
+        reply = {
+            "status": "ok" if healthy else "degraded",
+            "compiler": request.app.state.compiler.state,
+            "version": config.render_git_commit[:12],
+        }
+        return JSONResponse(reply, 200 if healthy else 503)
 
     api = APIRouter(prefix="/api/v1")
     for module in (account, sections, templates, resumes):
