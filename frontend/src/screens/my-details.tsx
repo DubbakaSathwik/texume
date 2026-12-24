@@ -496,7 +496,7 @@ function PastePanel({
           <div className="flex items-center gap-14">
             <span className="flex-1 text-[14px] leading-[1.4] text-cream">
               {left > 0
-                ? `Sent to NVIDIA's AI. ${left} ${left === 1 ? "action" : "actions"} left today`
+                ? `Sent to Groq's or NVIDIA's AI. ${left} ${left === 1 ? "action" : "actions"} left today`
                 : "No AI actions left today. You can still edit by hand."}
             </span>
             <Button

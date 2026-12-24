@@ -15,10 +15,17 @@ class Settings(BaseSettings):
     site_folder: str = ""
     compiler_url: str
     compiler_shared_secret: SecretStr
+    # Gemini reads pictures and PDFs. Groq does the text and LaTeX. NVIDIA is the backup for both.
+    gemini_api_key: SecretStr = SecretStr("")
+    gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"
+    gemini_model: str = "gemini-3.5-flash-lite"
+    groq_api_key: SecretStr = SecretStr("")
+    groq_base_url: str = "https://api.groq.com/openai/v1"
+    groq_model: str = "openai/gpt-oss-120b"
+    groq_tokens_per_minute: int = 8000
     nvidia_api_key: SecretStr = SecretStr("")
-    ai_base_url: str = "https://integrate.api.nvidia.com/v1"
-    ai_text_model: str = "nvidia/nemotron-3.5-super-vl-120b-a12b"
-    ai_vision_model: str = "nvidia/nemotron-3.5-super-vl-120b-a12b"
+    nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"
+    nvidia_model: str = "nvidia/nemotron-3.5-super-vl-120b-a12b"
     ai_daily_limit: int = 30
     address_requests_per_minute: int = 300
     # Render's free plan has no separate step for migrations, so the live service runs them itself.

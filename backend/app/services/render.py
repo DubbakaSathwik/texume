@@ -14,6 +14,7 @@ from app.models.content import (
     ResumeContent,
     SectionContent,
 )
+from app.services.design import in_sidebar
 from app.services.latex_text import clean, escape, safe_url, short_url
 
 MACROS = ("resumeheader", "entry", "point", "items")
@@ -87,9 +88,19 @@ def render(preamble: str, content: ResumeContent, order: list[Kind] | None = Non
     by_kind = {section.kind: section for section in content.sections if not section.empty}
     wanted = list(dict.fromkeys([*(order or []), *DEFAULT_ORDER]))
     lines = [preamble.rstrip(), "", r"\begin{document}", _header(content.header)]
-    for kind in wanted:
-        if kind in by_kind:
-            lines += _section(by_kind[kind])
+    aside = in_sidebar(preamble)
+    if aside is None:
+        for kind in wanted:
+            lines += _section(by_kind[kind]) if kind in by_kind else []
+    else:
+        lines += ["", r"\begin{resumecolumns}"]
+        for name, own in (("resumesidebar", True), ("resumemain", False)):
+            lines.append(rf"\begin{{{name}}}")
+            for kind in wanted:
+                if kind in by_kind and (kind in aside) is own:
+                    lines += _section(by_kind[kind])
+            lines += ["", rf"\end{{{name}}}"]
+        lines.append(r"\end{resumecolumns}")
     lines += ["", r"\end{document}", ""]
     return "\n".join(lines)
 
@@ -115,6 +126,14 @@ def removed_characters(content: ResumeContent) -> list[Flag]:
         for item in section.items:
             look(item, section.kind)
     return flags
+
+
+def sample_words() -> list[str]:
+    texts = [SAMPLE.header.name, SAMPLE.header.role, SAMPLE.header.email]
+    for section in SAMPLE.sections:
+        texts += [TITLES[section.kind], *section.items]
+        texts += [text for entry in section.entries for text in entry.strings()]
+    return [word for text in texts for word in text.split()]
 
 
 def preamble_problem(preamble: str) -> str | None:

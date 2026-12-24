@@ -18,7 +18,7 @@ from app.core.config import Settings
 from app.core.middleware import RateLimiter, RequestMiddleware
 from app.core.site import Site
 from app.repositories import connect, open_store
-from app.services.ai import NvidiaProvider, Provider
+from app.services.ai import Provider, Services
 from app.services.compiler import Compiler
 from migrations.run import migrate
 
@@ -75,7 +75,7 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
         state = app.state
         state.store = open_store(db, config.ai_daily_limit)
         state.compiler = Compiler(config)
-        state.provider = provider or NvidiaProvider(config)
+        state.provider = provider or Services(config)
         state.background = set()
         yield
         for task in state.background:

@@ -13,7 +13,7 @@ Texume sorts a person's history into sections with AI, fills a LaTeX template fr
 | `compiler/` | FastAPI and pdfLaTeX | The same service |
 | Data | MongoDB Atlas | Atlas Free |
 | Sign-in | Email and password, kept in MongoDB | Backend |
-| AI | NVIDIA API | NVIDIA |
+| AI | Gemini reads pictures, Groq does text and LaTeX, NVIDIA is the backup | Their APIs |
 
 ## Run it on your computer
 
@@ -49,7 +49,7 @@ In a second terminal, start the website, then open http://localhost:3000:
 cd frontend && npm ci && npm run dev
 ```
 
-Create an account with any email and password; it stays on your computer. The AI buttons need `NVIDIA_API_KEY` in `backend/.env`; everything else works without it.
+Create an account with any email and password; it stays on your computer. The AI buttons need `GEMINI_API_KEY`, `GROQ_API_KEY` or `NVIDIA_API_KEY` in `backend/.env`; everything else works without it.
 
 The test database is emptied each time `test-services.sh` starts, so run the "Prepare the database" step again after it.
 

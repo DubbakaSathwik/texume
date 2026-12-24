@@ -29,7 +29,7 @@ const QUESTIONS = [
   ],
   [
     "Where does my text go?",
-    "Your account and resumes are saved in Texume's database, and no other user can open them. When you use an AI button, the text or picture it works on is sent to NVIDIA's AI service. Leave out anything you do not want to share, such as ID numbers.",
+    "Your account and resumes are saved in Texume's database, and no other user can open them. When you use an AI button, pictures and PDFs go to Google's Gemini, and text goes to Groq. NVIDIA is the backup for both. Leave out anything you do not want to share, such as ID numbers.",
   ],
   [
     "Can I bring my own template?",
@@ -41,7 +41,7 @@ const QUESTIONS = [
   ],
   [
     "Can ATS software read my resume?",
-    "The templates use one column and real text in a clear order, which is what that software reads best.",
+    "The ready-made templates use one column and real text in a clear order, which is what that software reads best. If you add your own design with a sidebar, some of that software may mix up its columns.",
   ],
   [
     "Which files can I upload?",

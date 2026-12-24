@@ -13,11 +13,17 @@ import pytest
 from fastapi.testclient import TestClient
 from pymongo import MongoClient
 
+from app.core.config import Settings
+
 MONGO = os.environ.get("TEST_MONGODB_URI", "mongodb://127.0.0.1:27018")
 COMPILER = os.environ.get("TEST_COMPILER_URL", "http://127.0.0.1:8100")
+# Tests use only the values below. A real address in the shell must never reach them.
+for name in Settings.model_fields:
+    if not name.endswith("_api_key"):
+        os.environ.pop(name.upper(), None)
+
 SECRET = "local-test-secret-local-test-secret"
 
-from app.core.config import Settings  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.repositories.base import connect  # noqa: E402
 from migrations.run import migrate  # noqa: E402
@@ -34,7 +40,7 @@ class FakeAI:
         self.replies = [json.dumps(r) if isinstance(r, dict) else r for r in replies]
         self.calls = []
 
-    async def complete(self, system, user, image_url=None, *, think=True):
+    async def complete(self, system, user, image_url=None):
         self.calls.append({"system": system, "user": user, "image_url": image_url})
         assert self.replies, "AI was called more often than the test expected"
         reply = self.replies.pop(0)
