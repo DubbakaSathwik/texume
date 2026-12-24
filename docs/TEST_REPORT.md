@@ -1,5 +1,20 @@
 # Test report
 
+## Phases 7 and 8: ATS score, history and auto-save, 24 Dec 2026
+| Suite | Result |
+|---|---|
+| Backend, with real MongoDB and compiler | 323 passed, 27 more than Phase 6 |
+| Browser, against the real combined image | 80 passed: 40 at computer size and 40 at phone size |
+| Real AI: a student's resume with and without a job description, and a very long resume with a very long description | 3 of 3 runs got all three reviews and the final one, in about 11 seconds each |
+| A second device, a reload, a lost connection, auto-save off | Nothing typed was lost |
+| Migrations m0001 to m0003 on a new database, twice | Passed |
+
+**Found and fixed on the way:** some advice told people to add skills they may not have. It now says "if you have used it", and the screen says to add only what is true.
+
+GitHub's security check flagged a needless text pattern in the history code, which was removed. This came after the browser run above; the history, review and platform tests were run again on this computer, and GitHub runs everything on the final code.
+
+**Not tested:** Safari, Firefox, real phones, screen readers, the migrations on the live Atlas database, and waiting 30 real days (the removal date and MongoDB's rule for it were checked).
+
 ## Phase 6: sections, 24 Dec 2026
 | Suite | Result |
 |---|---|
