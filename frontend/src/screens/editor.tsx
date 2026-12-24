@@ -2,16 +2,19 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { AskAi, type Message } from "@/components/ask-ai";
 import { CodeEditor, type EditorHandle } from "@/components/code-editor";
 import { Flags } from "@/components/flags";
+import { FullPreview } from "@/components/full-preview";
 import { Gate, LoadFailed, Loading } from "@/components/gate";
 import { ArrowLeft } from "@/components/icons";
-import { PdfView } from "@/components/pdf-view";
+import { PdfView, printPdf } from "@/components/pdf-view";
 import { Button, ButtonLink, iconButton, Problem, textLink, WaitingBar } from "@/components/ui";
 import { api, ApiError, type LatexError, type Me, type Pdf, type Resume } from "@/lib/api";
 import { readDraft } from "@/lib/drafts";
 import { explain, hasCode } from "@/lib/errors";
+import { hint } from "@/lib/latex-hints";
 import { useSession } from "@/lib/session";
 import { useAutosave } from "@/lib/use-autosave";
 import { useLoad } from "@/lib/use-load";
@@ -41,7 +44,14 @@ function Load({ me }: { me: Me }) {
   return <Workspace key={resume.data.id} first={resume.data} me={me} />;
 }
 
-type Busy = "" | "compiling" | "repairing" | "undoing" | "downloading";
+type Busy = "" | "compiling" | "repairing" | "undoing" | "downloading" | "printing" | "applying";
+
+const ROOMY = "(min-width: 1200px)";
+const watchRoom = (changed: () => void) => {
+  const query = matchMedia(ROOMY);
+  query.addEventListener("change", changed);
+  return () => query.removeEventListener("change", changed);
+};
 
 function Workspace({ first, me }: { first: Resume; me: Me }) {
   const { refresh } = useSession();
@@ -58,6 +68,16 @@ function Workspace({ first, me }: { first: Resume; me: Me }) {
   const [failure, setFailure] = useState<unknown>(null);
   const [tab, setTab] = useState<"code" | "preview">("code");
   const [showFlags, setShowFlags] = useState(true);
+  const [full, setFull] = useState(false);
+  const [asking, setAsking] = useState(false); // the AI help panel is open
+  const [thinking, setThinking] = useState(false);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [askFailure, setAskFailure] = useState("");
+  const roomy = useSyncExternalStore(
+    watchRoom,
+    () => matchMedia(ROOMY).matches,
+    () => false,
+  );
 
   const keep = useCallback((next: Resume) => {
     latest.current = next;
@@ -178,11 +198,77 @@ function Workspace({ first, me }: { first: Resume; me: Me }) {
       await compile();
     });
 
+  const ask = async (text: string) => {
+    const earlier = messages.slice(-6).map((m) => ({ who: m.who, text: m.text.slice(0, 2000) }));
+    setMessages((all) => [...all, { who: "you", text }]);
+    setAskFailure("");
+    setThinking(true);
+    try {
+      if (!(await flush())) throw new Error("not saved");
+      const base = latest.current.revision;
+      const answer = await api.ask(first.id, text, earlier, base);
+      setMessages((all) => [
+        ...all,
+        {
+          who: "ai",
+          text: answer.reply,
+          answer,
+          base,
+          state: answer.tex === null ? "none" : "offered",
+        },
+      ]);
+    } catch (error) {
+      setAskFailure(explain(error));
+    }
+    setThinking(false);
+    refresh().catch(() => {});
+  };
+
+  const settle = (index: number, state: "applied" | "declined") =>
+    setMessages((all) =>
+      all.map((m, i) =>
+        m.who === "ai" && m.state === "offered" && (i === index || state === "applied")
+          ? { ...m, state: i === index ? state : "declined" } // the others no longer fit the text
+          : m,
+      ),
+    );
+
+  const apply = (index: number) =>
+    run("applying", async () => {
+      const message = messages[index];
+      if (message?.who !== "ai" || message.answer.tex === null) return;
+      setAskFailure("");
+      if (!(await flush())) return;
+      if (latest.current.revision !== message.base) {
+        settle(index, "declined");
+        setAskFailure("The code changed after this suggestion. Ask again to get a new one.");
+        return;
+      }
+      const { tex } = message.answer;
+      keep(await api.saveResume(first.id, tex, latest.current.revision, true));
+      editor.current?.replace(tex);
+      settle(index, "applied");
+      setTab("preview"); // phones show one side at a time
+      await compile();
+      setNotice("Change applied. You can undo it below.");
+    });
+
+  /** The PDF of the text as it is now */
+  const current = async () => {
+    const upToDate =
+      pdf && !pdf.old && autosave.state === "saved" && pdf.revision === latest.current.revision;
+    return upToDate ? pdf : compile();
+  };
+
+  const print = () =>
+    run("printing", async () => {
+      const ready = await current();
+      if (ready) await printPdf(ready.blob);
+    });
+
   const download = () =>
     run("downloading", async () => {
-      const upToDate =
-        pdf && !pdf.old && autosave.state === "saved" && pdf.revision === latest.current.revision;
-      const ready = upToDate ? pdf : await compile();
+      const ready = await current();
       if (!ready) return;
       const url = URL.createObjectURL(ready.blob);
       const name = (me.profile?.full_name ?? "").trim().replace(/[^\p{L}\p{N}]+/gu, "-");
@@ -207,11 +293,11 @@ function Workspace({ first, me }: { first: Resume; me: Me }) {
       ? "Not saved"
       : busy === "repairing"
         ? "AI is fixing it"
-        : busy === "undoing" || busy === "compiling" || busy === "downloading"
-          ? "Compiling"
+        : busy !== ""
+          ? "Running"
           : autosave.state !== "saved"
             ? "Saving"
-            : { ok: "Compiled", failed: "Has an error", never: "Changed, not compiled" }[
+            : { ok: "No errors", failed: "Has an error", never: "Changed, not run" }[
                 resume.compile_status
               ];
   const downloadText = busy === "downloading" ? "Preparing" : "Download PDF";
@@ -234,7 +320,10 @@ function Workspace({ first, me }: { first: Resume; me: Me }) {
         </span>
         <div className="hidden flex-wrap gap-12 web:flex">
           <Button disabled={busy !== ""} onClick={recompile} title="Ctrl or Command + Enter">
-            Compile
+            Run
+          </Button>
+          <Button aria-expanded={asking} onClick={() => setAsking(!asking)}>
+            AI help
           </Button>
           <ButtonLink look="gold" href={fillLink}>
             AI fill
@@ -310,6 +399,17 @@ function Workspace({ first, me }: { first: Resume; me: Me }) {
             <span className="flex min-h-44 items-center rounded-t-[9px] bg-umber px-18 font-code text-[13px]">
               main.tex
             </span>
+            <span
+              className={`ml-auto self-center px-12 text-[14px] ${errors ? "font-semibold text-code-command" : "text-code-number"}`}
+            >
+              {errors
+                ? `${errors.length} ${errors.length === 1 ? "error" : "errors"}`
+                : busy
+                  ? "Checking for errors"
+                  : resume.compile_status === "ok"
+                    ? "No errors found"
+                    : "Press Run to check for errors"}
+            </span>
           </div>
           <div className="min-h-0 flex-1">
             <CodeEditor
@@ -330,6 +430,10 @@ function Workspace({ first, me }: { first: Resume; me: Me }) {
               hasWorking={resume.has_working_version}
               onGo={(line) => editor.current?.goTo(line)}
               onRepair={() => void repair()}
+              onExplain={() => {
+                setAsking(true);
+                if (!thinking) void ask("Explain the error in simple words, and fix it");
+              }}
               onLastWorking={() => void lastWorking()}
             />
           )}
@@ -343,6 +447,15 @@ function Workspace({ first, me }: { first: Resume; me: Me }) {
             tab === "preview" ? "flex" : "hidden"
           }`}
         >
+          <div className="flex w-full max-w-560 flex-none items-center gap-8">
+            <h2 className="mr-auto text-[15px] font-semibold">Preview</h2>
+            <Button className="bg-paper" disabled={!pdf} onClick={() => setFull(true)}>
+              Full screen
+            </Button>
+            <Button className="bg-paper" disabled={busy !== ""} onClick={() => void print()}>
+              {busy === "printing" ? "Preparing" : "Print"}
+            </Button>
+          </div>
           {showFlags && resume.flags.length > 0 && (
             <div className="w-full max-w-560">
               <Flags flags={resume.flags} title="Check these before you send it" />
@@ -379,7 +492,32 @@ function Workspace({ first, me }: { first: Resume; me: Me }) {
             {downloadText}
           </Button>
         </div>
+
+        {asking && (
+          <AskAi
+            beside={roomy}
+            messages={messages}
+            thinking={thinking}
+            failure={askFailure}
+            hasError={errors !== null}
+            left={me.ai_actions_left}
+            locked={busy !== ""}
+            onAsk={(text) => void ask(text)}
+            onApply={(index) => void apply(index)}
+            onDecline={(index) => settle(index, "declined")}
+            onClose={() => setAsking(false)}
+          />
+        )}
       </div>
+      {full && pdf && (
+        <FullPreview
+          blob={pdf.blob}
+          printing={busy === "printing"}
+          onPrint={() => void print()}
+          onDownload={() => void download()}
+          onClose={() => setFull(false)}
+        />
+      )}
 
       <footer className="flex min-h-40 flex-none flex-wrap items-center justify-between gap-x-24 gap-y-4 px-24 pt-10 text-[14px] text-muted web:px-20 web:pr-32 web:pb-10">
         <span role="status">{notice || "Saved as you type"}</span>
@@ -398,11 +536,14 @@ function Workspace({ first, me }: { first: Resume; me: Me }) {
         </span>
       </footer>
       <div className="flex flex-none gap-10 px-24 pt-10 pb-20 web:hidden">
-        <ButtonLink look="gold" href={fillLink} className="min-h-52 flex-[1.3] px-8">
+        <ButtonLink look="gold" href={fillLink} className="min-h-52 flex-1 px-6">
           AI fill
         </ButtonLink>
+        <Button className="min-h-52 flex-1 px-6" onClick={() => setAsking(true)}>
+          AI help
+        </Button>
         <Button className="min-h-52 flex-1 px-6" disabled={busy !== ""} onClick={recompile}>
-          Compile
+          Run
         </Button>
       </div>
     </div>
@@ -416,6 +557,7 @@ function Errors({
   hasWorking,
   onGo,
   onRepair,
+  onExplain,
   onLastWorking,
 }: {
   errors: LatexError[];
@@ -424,6 +566,7 @@ function Errors({
   hasWorking: boolean;
   onGo: (line: number) => void;
   onRepair: () => void;
+  onExplain: () => void;
   onLastWorking: () => void;
 }) {
   return (
@@ -446,7 +589,12 @@ function Errors({
                 Line {error.line}
               </button>
             )}
-            <span className="min-w-0 wrap-anywhere">{error.message}</span>
+            <span className="min-w-0 py-6 wrap-anywhere">
+              {hint(error.message) && <span className="block">{hint(error.message)}</span>}
+              <span className={hint(error.message) && "block text-[13px] text-code-number"}>
+                {error.message}
+              </span>
+            </span>
           </li>
         ))}
       </ul>
@@ -459,6 +607,9 @@ function Errors({
         <div className="flex flex-wrap gap-10 pt-6">
           <Button look="gold" disabled={busy !== "" || left < 1} onClick={onRepair}>
             {left < 1 ? "No AI actions left today" : "Fix with AI"}
+          </Button>
+          <Button disabled={busy !== "" || left < 1} onClick={onExplain}>
+            Explain it
           </Button>
           {hasWorking && (
             <Button disabled={busy !== ""} onClick={onLastWorking}>

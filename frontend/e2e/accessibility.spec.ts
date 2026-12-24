@@ -1,5 +1,14 @@
 import { AxeBuilder } from "@axe-core/playwright";
-import { addDetails, expect, HISTORY, openEditor, type Page, signUp, test } from "./helpers";
+import {
+  addDetails,
+  expect,
+  HISTORY,
+  isPhone,
+  openEditor,
+  type Page,
+  signUp,
+  test,
+} from "./helpers";
 
 test.use({ contextOptions: { reducedMotion: "reduce" } });
 
@@ -36,6 +45,17 @@ test("every screen passes the automatic accessibility rules", async ({ page }) =
   await addDetails(page);
   await openEditor(page);
   await check(page, "editor");
+  await page.getByRole("button", { name: "AI help" }).filter({ visible: true }).click();
+  await page.getByLabel("Ask AI for help or a change").fill("Add a prize");
+  await page.getByRole("button", { name: "Ask AI" }).click();
+  await expect(page.getByRole("button", { name: "Apply" })).toBeVisible();
+  await check(page, "AI help");
+  await page.getByRole("button", { name: /^Close/ }).click();
+  if (isPhone(page)) await page.getByRole("button", { name: "preview", exact: true }).click();
+  await page.getByRole("button", { name: "Full screen" }).click();
+  await expect(page.getByText("Page 1 of 1")).toBeVisible();
+  await check(page, "full-screen preview");
+  await page.getByRole("button", { name: "Close full screen" }).click();
   await page.getByRole("link", { name: "AI fill" }).filter({ visible: true }).click();
   await expect(page.getByRole("button", { name: "Continue" })).toBeVisible();
   await check(page, "AI fill, choosing");

@@ -75,6 +75,7 @@ Repository functions require the verified user and add `owner_uid` to every quer
 | `POST /resumes/{id}/fill` | Fill from chosen sections and answers |
 | `POST /resumes/{id}/compile` | Return the PDF or errors with line numbers |
 | `POST /resumes/{id}/repair` | AI repair, up to 3 attempts |
+| `POST /resumes/{id}/ask` | AI help: an answer and, if wanted, a proposed change. Saves nothing |
 
 Compiler: `GET /health`, and `POST /compile` with the shared secret.
 

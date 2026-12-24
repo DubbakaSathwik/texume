@@ -29,6 +29,7 @@ function Icon({
 export const ArrowLeft = (p: Props) => <Icon {...p} d="M12 4l-6 6 6 6" />;
 export const Close = (p: Props) => <Icon {...p} d="M5 5l10 10M15 5L5 15" />;
 export const Plus = (p: Props) => <Icon {...p} d="M10 4v12M4 10h12" />;
+export const Minus = (p: Props) => <Icon {...p} d="M4 10h12" />;
 export const Check = (p: Props) => <Icon {...p} width={2} d="M4 10l4 4 8-8" />;
 export const Alert = (p: Props) => <Icon {...p} width={2} d="M10 4v8M10 16v.1" />;
 export const FileIcon = (p: Props) => (

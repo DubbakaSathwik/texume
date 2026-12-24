@@ -1,5 +1,16 @@
 # Test report
 
+## Phase 5: editor, 24 Dec 2026
+| Suite | Result |
+|---|---|
+| Backend, with real MongoDB and compiler | 274 passed, 9 of them new for AI help |
+| Browser, against the real combined image | 62 passed: 31 at 1280 px, 31 at 390 px. AI answers are prepared ones |
+| Website unit tests | 12 passed |
+| Real AI: question, move a section, recolour headings, add a job without details, explain and fix an error | 5 of 5 as wanted. For the job, it asked for details and changed nothing. Four took 1 to 3 seconds; one went to NVIDIA and took 39 |
+| Print | The browser made exactly one page for a one-page resume, and nothing of the site. The same print styles gave 2 and 3 pages for 2 and 3 page samples |
+
+**Not tested:** a real printer, Safari, Firefox, real phones.
+
 ## Gemini, Groq and sidebar templates, 24 Dec 2026
 | Suite | Result |
 |---|---|

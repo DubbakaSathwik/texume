@@ -38,6 +38,7 @@ PRIVATE = [
     ("post", "/resumes/x/fill"),
     ("post", "/resumes/x/compile"),
     ("post", "/resumes/x/repair"),
+    ("post", "/resumes/x/ask"),
 ]
 
 

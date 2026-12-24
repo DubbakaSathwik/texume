@@ -189,6 +189,31 @@ class ResumeIn(In):
 class ResumeEditIn(In):
     tex: Tex
     revision: Revision
+    from_ai: bool = False  # keeps the text from before, so that it can be undone
+
+
+class Turn(In):
+    who: Literal["you", "ai"]
+    text: Annotated[str, Text, Field(max_length=2000)]
+
+
+class AskIn(In):
+    revision: Revision
+    message: Annotated[str, Tidy, Text, Field(min_length=1, max_length=1000)]
+    earlier: Annotated[list[Turn], Field(max_length=6)] = []
+
+
+class ChangeOut(BaseModel):
+    old: str
+    new: str
+
+
+class AskOut(BaseModel):
+    reply: str
+    tex: str | None
+    changes: list[ChangeOut]
+    flags: list[Flag]
+    pages: int | None
 
 
 class ResumeSummary(BaseModel):

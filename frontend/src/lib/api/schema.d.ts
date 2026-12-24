@@ -447,6 +447,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/resumes/{resume_id}/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask
+         * @description An answer and, if wanted, a proposed change. Nothing is saved here.
+         */
+        post: operations["ask_api_v1_resumes__resume_id__ask_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -457,6 +477,38 @@ export interface components {
             revision: number;
             /** Text */
             text?: string | null;
+        };
+        /** AskIn */
+        AskIn: {
+            /** Revision */
+            revision: number;
+            /** Message */
+            message: string;
+            /**
+             * Earlier
+             * @default []
+             */
+            earlier?: components["schemas"]["Turn"][];
+        };
+        /** AskOut */
+        AskOut: {
+            /** Reply */
+            reply: string;
+            /** Tex */
+            tex: string | null;
+            /** Changes */
+            changes: components["schemas"]["ChangeOut"][];
+            /** Flags */
+            flags: components["schemas"]["Flag"][];
+            /** Pages */
+            pages: number | null;
+        };
+        /** ChangeOut */
+        ChangeOut: {
+            /** Old */
+            old: string;
+            /** New */
+            new: string;
         };
         /** FillCheckIn */
         FillCheckIn: {
@@ -612,6 +664,11 @@ export interface components {
             tex: string;
             /** Revision */
             revision: number;
+            /**
+             * From Ai
+             * @default false
+             */
+            from_ai?: boolean;
         };
         /** ResumeIn */
         ResumeIn: {
@@ -807,6 +864,16 @@ export interface components {
              * @default 0
              */
             revision?: number;
+        };
+        /** Turn */
+        Turn: {
+            /**
+             * Who
+             * @enum {string}
+             */
+            who: "you" | "ai";
+            /** Text */
+            text: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -1720,6 +1787,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RepairOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_api_v1_resumes__resume_id__ask_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resume_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskOut"];
                 };
             };
             /** @description Validation Error */

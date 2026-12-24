@@ -11,6 +11,9 @@ from app.api.deps import (
     StoreDep,
 )
 from app.api.schemas import (
+    AskIn,
+    AskOut,
+    ChangeOut,
     FillCheckIn,
     FillCheckOut,
     FillIn,
@@ -32,6 +35,7 @@ from app.repositories import Store
 from app.repositories.base import Doc
 from app.services import render
 from app.services.ai import one_action
+from app.services.asking import ask as ask_ai
 from app.services.filling import build_content, header_of, questions
 from app.services.repair import repair as repair_tex
 
@@ -101,9 +105,10 @@ async def get_resume(resume_id: str, user: User, store: StoreDep) -> ResumeOut:
 async def save_resume(resume_id: str, body: ResumeEditIn, user: User, store: StoreDep) -> ResumeOut:
     doc = await _load_at(store, user, resume_id, body.revision)
     status = doc["compile_status"] if doc["tex"] == body.tex else "never"
-    saved = await store.resumes.update(
-        user, resume_id, body.revision, {"tex": body.tex, "compile_status": status}
-    )
+    changes: Doc = {"tex": body.tex, "compile_status": status}
+    if body.from_ai and body.tex != doc["tex"]:
+        changes["previous_tex"] = doc["tex"]
+    saved = await store.resumes.update(user, resume_id, body.revision, changes)
     if not saved:
         raise conflict()
     return resume_out(saved)
@@ -243,3 +248,31 @@ async def repair(
     if not saved:
         raise conflict()
     return RepairOut(resume=resume_out(saved), fixed=True, attempts=attempts, errors=[])
+
+
+@router.post("/{resume_id}/ask")
+async def ask(
+    resume_id: str,
+    body: AskIn,
+    request: Request,
+    user: User,
+    store: StoreDep,
+    provider: ProviderDep,
+    compiler: CompilerDep,
+    profile: ProfileDep,
+) -> AskOut:
+    """An answer and, if wanted, a proposed change. Nothing is saved here."""
+    limit(request, user, "ai", AI_PER_MINUTE)
+    doc = await _load_at(store, user, resume_id, body.revision)
+    sections = await store.sections.all(user, profile["_id"])
+    known = "\n".join(s["active"]["text"] for s in sections.values() if s["active"])
+    earlier = [("Person" if turn.who == "you" else "You", turn.text) for turn in body.earlier]
+    async with one_action(store, user):
+        found = await ask_ai(provider, compiler, doc["tex"], body.message, earlier, known)
+    return AskOut(
+        reply=found.reply,
+        tex=found.tex,
+        changes=[ChangeOut(old=c.old, new=c.new) for c in found.changes],
+        flags=found.flags,
+        pages=found.pages,
+    )

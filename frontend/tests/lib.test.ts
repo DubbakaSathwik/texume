@@ -1,3 +1,4 @@
+import { hint } from "@/lib/latex-hints";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ago } from "@/lib/ago";
@@ -87,6 +88,11 @@ describe("small helpers", () => {
     );
     expect(explain(new TypeError("secret detail"))).not.toMatch(/secret/);
     expect(hasCode(new ApiError(409, "a", ""), "a", "b")).toBe(true);
+  });
+  it("says what common LaTeX errors mean", () => {
+    expect(hint("Undefined control sequence.")).toMatch(/misspelt/);
+    expect(hint("Misplaced alignment tab character &.")).toBe("Write \\& instead of &.");
+    expect(hint("Something new")).toBe("");
   });
   it("checks template files", () => {
     expect(fileProblem({ name: "a.PDF", size: 10 })).toBe("");

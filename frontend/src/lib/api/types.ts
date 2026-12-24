@@ -18,6 +18,9 @@ export type LatexError = { line: number | null; message: string };
 export type Pdf = { blob: Blob; pages: number; revision: number };
 export type Repair = { resume: Resume; fixed: boolean; attempts: number; errors: LatexError[] };
 
+export type Turn = Schema["Turn"];
+export type Ask = Omit<Schema["AskOut"], "flags"> & { flags: Flag[] };
+
 export class ApiError extends Error {
   constructor(
     /** 0 means that no answer came back. */
@@ -61,11 +64,14 @@ export interface Api {
   resumes(): Promise<ResumeSummary[]>;
   createResume(templateId: string): Promise<Resume>;
   resume(id: string): Promise<Resume>;
-  saveResume(id: string, tex: string, revision: number): Promise<Resume>;
+  /** `fromAi` keeps the text from before, for "Undo last AI change" */
+  saveResume(id: string, tex: string, revision: number, fromAi?: boolean): Promise<Resume>;
   deleteResume(id: string): Promise<void>;
   undo(id: string, revision: number): Promise<Resume>;
   compile(id: string, version?: "current" | "last_working"): Promise<Pdf>;
   repair(id: string, revision: number): Promise<Repair>;
+  /** Answers, and may propose a change. Saves nothing. */
+  ask(id: string, message: string, earlier: Turn[], revision: number): Promise<Ask>;
   checkFill(id: string, sections: Kind[]): Promise<Question[]>;
   fill(
     id: string,
