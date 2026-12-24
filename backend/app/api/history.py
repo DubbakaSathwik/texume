@@ -1,6 +1,5 @@
 """Earlier versions of resumes, and unfinished work. Both are kept for 30 days."""
 
-import re
 from typing import Annotated
 
 from fastapi import APIRouter, Path, Query, Request, Response
@@ -55,12 +54,12 @@ async def compile_version(
 
 
 async def _resume_of(store: Store, user: CurrentUser, key: str) -> str | None:
-    found = re.search(r":(.+)$", key)
-    if not found:
+    resume_id = key.partition(":")[2]
+    if not resume_id:
         return None
-    if not await store.resumes.get(user, found[1]):
+    if not await store.resumes.get(user, resume_id):
         raise not_found("That resume")
-    return found[1]
+    return resume_id
 
 
 @router.get("/drafts/{key}")
