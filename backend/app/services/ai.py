@@ -24,6 +24,10 @@ DATA_RULE = (
 )
 
 
+RETRY_AFTER = (2, 5, 10)  # seconds; the free service often fails for a moment
+LONGEST = 150  # seconds for one answer
+
+
 class AIUnavailable(Exception):
     """The provider failed or is busy. The action is not counted."""
 
@@ -33,7 +37,9 @@ class AIBadOutput(Exception):
 
 
 class Provider(Protocol):
-    async def complete(self, system: str, user: str, image_url: str | None = None) -> str: ...
+    async def complete(
+        self, system: str, user: str, image_url: str | None = None, *, think: bool = True
+    ) -> str: ...
 
     async def close(self) -> None: ...
 
@@ -49,13 +55,16 @@ class NvidiaProvider:
         self._client = httpx.AsyncClient(
             base_url=settings.ai_base_url.rstrip("/") + "/",
             headers=headers,
-            timeout=httpx.Timeout(120, connect=10),
+            timeout=httpx.Timeout(45, connect=10),
         )
 
     async def close(self) -> None:
         await self._client.aclose()
 
-    async def complete(self, system: str, user: str, image_url: str | None = None) -> str:
+    async def complete(
+        self, system: str, user: str, image_url: str | None = None, *, think: bool = True
+    ) -> str:
+        """Without thinking, long answers take seconds instead of minutes."""
         if not self._has_key:
             raise AIUnavailable("no key")
         content: Any = user
@@ -72,36 +81,60 @@ class NvidiaProvider:
             ],
             "temperature": 0.1,
             "max_tokens": 12_000,
+            "stream": True,
         }
+        if not think:
+            payload["chat_template_kwargs"] = {"enable_thinking": False}
         reason = ""
-        for attempt in range(2):
-            if attempt:
-                await asyncio.sleep(2)
+        for pause in (0, *RETRY_AFTER):
+            await asyncio.sleep(pause)
             try:
-                response = await self._client.post("chat/completions", json=payload)
-            except httpx.HTTPError as error:
+                async with asyncio.timeout(LONGEST):
+                    status, found = await self._send(payload)
+            except (httpx.HTTPError, TimeoutError) as error:
                 reason = type(error).__name__
+                if isinstance(error, (httpx.ReadTimeout, TimeoutError)) and pause:
+                    break  # it was slow twice, and the person is waiting
                 continue
-            if response.status_code == 200:
-                return self._read(response)
-            reason = f"http {response.status_code}"
-            if response.status_code != 429 and response.status_code < 500:
+            if status == 200:
+                return found
+            reason = f"http {status} {found}"
+            if status != 429 and status < 500:
                 break  # a wrong key or a retired model will not fix itself
         log.error("ai provider failed reason=%s", reason)
         raise AIUnavailable(reason)
 
-    @staticmethod
-    def _read(response: httpx.Response) -> str:
-        try:
-            choice = response.json()["choices"][0]
-            text = choice["message"]["content"]
-        except (ValueError, KeyError, IndexError, TypeError) as error:
-            raise AIBadOutput("unexpected reply") from error
-        if choice.get("finish_reason") == "length":
+    async def _send(self, payload: dict[str, Any]) -> tuple[int, str]:
+        """The answer arrives in pieces, so a request that got stuck is noticed early."""
+        async with self._client.stream("POST", "chat/completions", json=payload) as response:
+            if response.status_code != 200:
+                await response.aread()
+                return response.status_code, _why(response)
+            text, finish = "", None
+            async for line in response.aiter_lines():
+                if not line.startswith("data:") or line.endswith("[DONE]"):
+                    continue
+                try:
+                    for choice in json.loads(line[5:]).get("choices") or []:
+                        text += choice["delta"].get("content") or ""
+                        finish = choice.get("finish_reason") or finish
+                except (ValueError, KeyError, TypeError, AttributeError) as error:
+                    raise AIBadOutput("unexpected reply") from error
+        if finish == "length":
             raise AIBadOutput("reply was cut off")
-        if not isinstance(text, str) or not text.strip():
+        if not text.strip():
             raise AIBadOutput("empty reply")
-        return text
+        return 200, text
+
+
+def _why(response: httpx.Response) -> str:
+    """The provider's own words, for our log. Only for its faults: others may repeat the text."""
+    if response.status_code < 500:
+        return ""
+    try:
+        return str(response.json()["error"]["message"])[:120]
+    except (ValueError, KeyError, TypeError):
+        return ""
 
 
 def user_data(text: str) -> str:
@@ -163,7 +196,8 @@ async def one_action(store: Store, user: CurrentUser) -> AsyncIterator[None]:
         raise AppError(
             503,
             "ai_busy",
-            "AI is busy right now. Nothing is lost, and you can still edit by hand.",
+            "The AI service is not answering right now. Nothing is lost, and you can still "
+            "edit by hand.",
             retry_after=30,
         ) from error
     except AIBadOutput as error:

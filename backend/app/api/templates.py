@@ -12,7 +12,7 @@ from app.repositories.base import Doc
 from app.services import render
 from app.services.ai import one_action
 from app.services.importing import problem_with, rebuild
-from app.services.picture import to_data_url
+from app.services.picture import read_look
 
 MAX_TEMPLATES = 20
 router = APIRouter(prefix="/templates")
@@ -67,9 +67,9 @@ async def import_template(
     limit(request, user, "ai", AI_PER_MINUTE)
     if await store.templates.count(user) >= MAX_TEMPLATES:
         raise AppError(409, "too_many_templates", "Delete a template first. The limit is 20.")
-    image = await to_data_url(await request.body())
+    look = await read_look(await request.body())
     async with one_action(store, user):
-        preamble, order = await rebuild(provider, compiler, image)
+        preamble, order = await rebuild(provider, compiler, look)
         doc = await store.templates.create(
             user,
             {
