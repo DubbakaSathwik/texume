@@ -49,10 +49,10 @@ The compiler listens only inside the container and also checks a secret that is 
 The type is decided from the file's first bytes: PNG, JPG or PDF, up to 8 MB. Files are opened in a short separate process with an empty environment and limits. They are never saved.
 
 ## AI
-- The key stays on the backend. User text is marked as data, and the model has no tools.
+- The keys stay on the backend. User text is marked as data, and the model has no tools.
 - Code checks AI output for names, numbers, dates and skills that are not in the user's text, and for lines that were lost. Both are shown to the user.
 - **Limits of the check:** an invented lowercase word inside a bullet point, or a changed meaning that uses the same words, can pass. This is why the user approves the text.
-- Resume text is sent to NVIDIA. The app says so next to the paste button and on the landing page. This is a short notice, not a full privacy policy.
+- Uploaded templates go to Google Gemini, and resume text goes to Groq. NVIDIA is the backup for both. The app says so next to the paste button and on the landing page. This is a short notice, not a full privacy policy.
 
 ## Other protections
 Other sites cannot call the API from a browser. Size limits on every request. Security headers. Error messages without internal details. Logs without user text, tokens or keys.

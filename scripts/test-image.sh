@@ -9,7 +9,7 @@ docker rm -f $name >/dev/null 2>&1 || true
 docker run -d --name $name --network host --memory 512m --memory-swap 512m \
   -e PORT=3300 -e APP_ENV=production -e MIGRATE_ON_START=true \
   -e MONGODB_URI=mongodb://127.0.0.1:27018 -e MONGODB_DB_NAME="texume_image_$(date +%s)" \
-  -e NVIDIA_API_KEY=not-a-real-key texume >/dev/null
+  -e GEMINI_API_KEY=not-a-real-key -e GROQ_API_KEY=not-a-real-key -e NVIDIA_API_KEY=not-a-real-key texume >/dev/null
 
 WAIT_MINUTES=1 node scripts/check-live.mjs http://localhost:3300
 
@@ -33,7 +33,7 @@ docker exec $name env -i /bin/bash -euc '
   id="$(pgrep -u 0 -f "[u]vicorn.*--host 127.0.0.1")"
   given="$(tr "\0" "\n" <"/proc/$id/environ")"
   [[ "$given" == *COMPILER_SHARED_SECRET* ]] || { echo "FAIL could not look"; exit 1; }
-  if [[ "$given" =~ MONGODB|NVIDIA ]]; then echo "FAIL has the keys"; exit 1; fi
+  if [[ "$given" =~ MONGODB|_API_KEY ]]; then echo "FAIL has the keys"; exit 1; fi
   echo "ok   was never given the keys"'
 
 echo "Stopping either program stops the container, so Render can restart it:"

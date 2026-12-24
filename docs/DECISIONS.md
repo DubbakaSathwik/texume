@@ -61,5 +61,9 @@
 | D-40 | LaTeX may use 250 MB instead of 400 MB, at low priority | It shares 512 MB and 0.1 CPU with the API |
 | D-41 | A PDF with real text is imported from its layout (fonts, sizes, colours, places), not as a picture | Exact, about 10 seconds, and it does not depend on NVIDIA's picture service, which refused every picture on 24 Dec 2026. Images and scans still need it |
 | D-42 | AI answers are streamed, and import runs without the model's "thinking" | With thinking, one import took more than 2 minutes and timed out |
+| D-43 | Gemini reads uploaded pictures and PDFs, Groq does all text and LaTeX, and NVIDIA is the backup for both | Owner's choice. Gemini can see; NVIDIA refused every picture. Groq's plan allows 8,000 tokens a minute and 100 requests a day for everyone together, so long texts and busy times go to NVIDIA |
+| D-44 | For import, the AI describes the design as values, and our code writes the LaTeX | Small models often wrote LaTeX that did not compile. Now every design does. Groq may then refine the result, which is kept only if it compiles and still prints every word |
+| D-45 | A PDF is sent as a picture together with its exact fonts, sizes, colours and places. Colours are corrected to the ones in the file | The picture shows the design, and the file has the exact values. Replaces D-41 |
+| D-46 | Imported templates may have a sidebar and a full-width band | Owner's example has both. The ready-made templates keep one column, because some ATS software mixes up two |
 
-Superseded: D-31 now uses one deploy hook. Separate Render services. Firebase, Clerk, Vite and Google Cloud Run from the first plan.
+Superseded: D-41 by D-45. D-02 by D-43. D-31 now uses one deploy hook. Separate Render services. Firebase, Clerk, Vite and Google Cloud Run from the first plan.

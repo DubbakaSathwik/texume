@@ -1,5 +1,18 @@
 # Test report
 
+## Gemini, Groq and sidebar templates, 24 Dec 2026
+| Suite | Result |
+|---|---|
+| Real AI: 5 test designs, the owner's 2 PDFs, and one of them as an image | All rebuilt |
+| Real AI: 5 histories sorted, last run | 4 passed. In the fifth, a prize was left out; the app lists it under "not placed" |
+| Real AI: hidden instruction | Groq followed it once. After the prompt was made stricter, it was ignored in 3 of 3 runs |
+| Real backup: Groq over its limit | NVIDIA took over, in about 30 seconds |
+| 18 random designs, 6 long two-column resumes | All compile and print every word |
+| Backend / browser | 262 / 56 passed |
+| Real AI: 2 broken documents | Both repaired at the first try, in about 3 seconds |
+
+**Not copied by import:** photos, icons, skill ratings and charts.
+
 ## Template import and first real-AI tests, 24 Dec 2026
 | Suite | Result |
 |---|---|

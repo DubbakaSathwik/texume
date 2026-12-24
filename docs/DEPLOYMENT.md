@@ -13,8 +13,14 @@ Merge `phase-4-deployment` into `main` on GitHub. The checks run. The deploy ste
 3. **Network Access**: add `0.0.0.0/0`. This lets Render in, and leaves the password as the only lock, so use the generated one. Step 9 narrows it.
 4. **Connect**, then **Drivers**: copy the connection string and put the user's password in it. Keep it for step 4.
 
-## 3. AI key (NVIDIA)
-Create an API key at [build.nvidia.com](https://build.nvidia.com). Read their terms: free access may not cover a public product.
+## 3. AI keys
+| Service | What it does | Where |
+|---|---|---|
+| Gemini | Reads uploaded pictures and PDFs | [aistudio.google.com](https://aistudio.google.com) |
+| Groq | Sorts text, writes and repairs LaTeX | [console.groq.com](https://console.groq.com) |
+| NVIDIA | Backup for both | [build.nvidia.com](https://build.nvidia.com) |
+
+Read their terms. On Gemini's free plan, people at Google may read what is sent, and personal information should not be. Turn on billing before real people upload their resumes. NVIDIA's free access may not cover a public product.
 
 ## 4. Render
 1. Choose **New**, then **Blueprint**, and pick the `texume` repository. Render reads `render.yaml` and lists one free service, `texume`.
@@ -23,7 +29,7 @@ Create an API key at [build.nvidia.com](https://build.nvidia.com). Read their te
 | Name | Value |
 |---|---|
 | `MONGODB_URI` | The connection string from step 2 |
-| `NVIDIA_API_KEY` | The key from step 3 |
+| `GEMINI_API_KEY`, `GROQ_API_KEY`, `NVIDIA_API_KEY` | The keys from step 3 |
 
 3. Apply. The first build takes longest, because it installs LaTeX.
 
@@ -95,8 +101,8 @@ scripts/backup.sh restore backups/FILE.gz texume_restored
 | `"status": "degraded"` | The database does not answer. Check `MONGODB_URI` and Network Access |
 | The API does not start, and its log says `not allowed to do action [collMod]` | The database user lacks `dbAdmin` on `texume` (step 2) |
 | `"compiler": "starting"` for more than two minutes | The compiler program did not start. Look at the log |
-| AI buttons fail | Check `NVIDIA_API_KEY` and NVIDIA's limits |
-| AI buttons stop working one day | NVIDIA retires old models. Set `AI_TEXT_MODEL` and `AI_VISION_MODEL` in Render to a current one that reads images, then run the real-AI tests |
+| AI buttons fail | Look for `ai provider failed` in the log. It names the service. Check its key and limit |
+| AI buttons stop working one day | A model was retired. Set `GEMINI_MODEL`, `GROQ_MODEL` or `NVIDIA_MODEL` in Render to a current one, then run the real-AI tests |
 
 ## When real people depend on it
 Do these before opening Texume to the public, or above about 60 active users:

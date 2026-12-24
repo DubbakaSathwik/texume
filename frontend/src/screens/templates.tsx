@@ -129,7 +129,7 @@ export function TemplatesView({ me }: { me: Me }) {
             Pick a template
           </h1>
           <p className="hidden text-[18px] leading-[1.5] text-muted web:block">
-            All of these use one column, which ATS software reads best.
+            The ready-made ones use one column, which ATS software reads best.
           </p>
         </div>
 

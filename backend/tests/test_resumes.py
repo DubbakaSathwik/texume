@@ -8,9 +8,9 @@ from conftest import error, make_settings
 from pdf import pdf_words
 from PIL import Image
 
-from app.services import render
+from app.services import design, render
 from app.services.ai import AIUnavailable
-from app.services.importing import dropped_text
+from app.services.importing import exact_colours
 from app.services.repair import visible_words
 
 
@@ -221,19 +221,35 @@ def send_picture(person, data, name="My look"):
     return person.call("post", "/templates/import", content=data, params={"name": name})
 
 
-GOOD = render.BUILT_IN["centered"].preamble
-EXTRA = '\n{"section_order": ["education", "projects", "bogus"], "closest": "centered"}'
+LOOK = {
+    "font": "helvetica",
+    "header_align": "center",
+    "name": {"size_pt": 26, "capitals": True, "color": "#1f3a5f"},
+    "headings": {"line": "below", "color": "nonsense"},
+    "section_order": ["education", "projects", "bogus"],
+}
+SIDEBAR = {
+    **LOOK,
+    "band": {"color": "333333", "height_mm": 40},
+    "sidebar": {
+        "side": "left",
+        "color": "1F3A5F",
+        "width_percent": 36,
+        "sections": ["education"],
+        "contact": True,
+    },
+}
 
 
 @pytest.mark.parametrize("kind", ["PNG", "JPEG", "PDF"])
 def test_import_makes_a_usable_template(asha, ai, kind):
-    ai.will_say(block(GOOD) + EXTRA)
+    ai.will_say(LOOK)
     response = send_picture(asha, picture(kind))
     assert response.status_code == 201, response.text
     template = response.json()
     assert template["section_order"] == ["education", "projects"]
     assert ai.calls[0]["image_url"].startswith("data:image/jpeg;base64,")
-    assert "Asha Rao" in pdf_words(asha.ok("get", f"/templates/{template['id']}/preview").content)
+    assert "ASHA RAO" in pdf_words(asha.ok("get", f"/templates/{template['id']}/preview").content)
 
     asha.write("projects", "### Weather Desk")
     asha.write("education", "### B.E. Computer Science")
@@ -258,24 +274,82 @@ def text_pdf():
     return answer.content
 
 
-def test_a_pdf_with_text_is_described_instead_of_shown(asha, ai):
-    ai.will_say(block(GOOD) + EXTRA)
+def test_a_pdf_is_shown_together_with_its_exact_values(asha, ai):
+    ai.will_say(LOOK)
     assert send_picture(asha, text_pdf()).status_code == 201
     call = ai.calls[0]
-    assert call["image_url"] is None
+    assert call["image_url"].startswith("data:image/jpeg;base64,")
     assert "Page 595 x 842 pt" in call["user"]
     assert "Margins: left 18 mm" in call["user"]
     assert "Bold 12.0pt #000000] Projects" in call["user"]
 
 
-def test_a_template_must_print_every_text(asha, ai):
-    for look in render.BUILT_IN.values():
-        assert dropped_text(look.preamble) is None
-    silent = GOOD.replace("#2", "#1")
-    assert "#2" in (dropped_text(silent) or "")
-    ai.will_say(block(silent) + EXTRA, block(GOOD) + EXTRA)
+def test_colours_come_from_the_file_when_it_has_them():
+    seen = {"band": {"color": "#2B2B2B"}, "name": {"color": "e34a33"}, "font": "times"}
+    known = {"333333", "DC3522", "000000"}
+    assert exact_colours(seen, known) == {
+        "band": {"color": "333333"},
+        "name": {"color": "DC3522"},
+        "font": "times",
+    }
+    assert exact_colours({"color": "0000FF"}, known) == {"color": "0000FF"}
+    assert exact_colours(seen, set()) == seen
+
+
+def test_a_sidebar_keeps_its_sections_when_a_resume_is_filled(asha, ai):
+    ai.will_say(SIDEBAR)
+    template = send_picture(asha, picture()).json()
+    asha.write("projects", "### Weather Desk")
+    asha.write("education", "### B.E. Computer Science")
+    resume = new_resume(asha, template["id"])
+    fill(asha, resume, ["projects", "education"]).raise_for_status()
+    tex = asha.ok("get", f"/resumes/{resume['id']}")["tex"]
+    side, main = tex.split("\\begin{resumemain}")
+    assert "Computer Science" in side
+    assert "Weather Desk" in main
+    text = pdf_words(asha.ok("post", f"/resumes/{resume['id']}/compile").content)
+    for words in ("CONTACT", "Contact", "Weather Desk", "Computer Science"):
+        assert words.casefold() in text.casefold()
+
+
+NOTED = {**LOOK, "extras": ["The role is grey"]}
+
+
+def test_notes_on_the_look_are_added_by_the_second_ai(asha, ai):
+    draft = design.preamble(design.Design.model_validate(NOTED))
+    better = draft + "\n% role in grey\n\\colorlet{role}{gray}\n"
+    ai.will_say(NOTED, block(better))
+    template = send_picture(asha, picture()).json()
+    assert "% role in grey" in template["preamble"]
+    assert ai.calls[1]["image_url"] is None
+    assert "The role is grey" in ai.calls[1]["user"]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda tex: tex + "\n\\oops",
+        lambda tex: tex + "\n\\renewcommand{\\resumeheader}[3]{#1 #3}",
+        lambda tex: tex + "\n\\renewcommand{\\point}[1]{\\newpage #1}",
+        lambda tex: tex + "\n% Sections in the sidebar: education",
+        lambda tex: tex + "\n\\includegraphics{x}",
+        lambda tex: tex + "\n\\renewcommand{\\items}[1]{\\underline{#1}\\par}",
+    ],
+    ids=[
+        "does not compile",
+        "drops the role",
+        "more pages",
+        "other columns",
+        "a picture",
+        "cannot wrap",
+    ],
+)
+def test_a_worse_second_answer_is_not_used(asha, ai, change):
+    draft = design.preamble(design.Design.model_validate(NOTED))
+    ai.will_say(NOTED, block(change(draft)))
+    assert send_picture(asha, picture()).json()["preamble"].strip() == draft.strip()
+    ai.will_say(NOTED, AIUnavailable("busy"))
     assert send_picture(asha, picture()).status_code == 201
-    assert "never prints #2" in ai.calls[1]["user"]
 
 
 def test_import_says_when_the_ai_cannot_see(asha, ai):
@@ -283,22 +357,19 @@ def test_import_says_when_the_ai_cannot_see(asha, ai):
     response = send_picture(asha, picture())
     assert response.status_code == 503
     assert error(response)["code"] == "ai_cannot_see"
-    ai.will_say(AIUnavailable("http 503"))
+    ai.will_say(AIUnavailable("http 503"), LOOK)  # a PDF still has its exact values
+    assert send_picture(asha, text_pdf()).status_code == 201
+    assert ai.calls[1]["image_url"] is None
+    ai.will_say(AIUnavailable("http 503"), AIUnavailable("http 503"))
     assert error(send_picture(asha, text_pdf()))["code"] == "ai_busy"
 
 
-def test_import_retries_with_the_error_then_offers_the_closest(asha, ai):
-    bad = GOOD + "\n\\oops"
-    ai.will_say(block(bad) + EXTRA, block(GOOD) + EXTRA)
+def test_import_asks_again_when_the_answer_is_unusable(asha, ai):
+    ai.will_say("sorry", LOOK)
     assert send_picture(asha, picture()).status_code == 201
-    assert "Undefined control sequence" in ai.calls[1]["user"]
-
-    picture_only = r"\documentclass{article}\usepackage{graphicx}\includegraphics{x}"
-    ai.will_say(block(bad) + EXTRA, "sorry", block(picture_only) + EXTRA)
-    response = send_picture(asha, picture())
-    assert response.status_code == 422
-    assert error(response)["code"] == "import_failed"
-    assert error(response)["details"]["closest_template"] in render.BUILT_IN
+    assert "could not be used" in ai.calls[1]["user"]
+    ai.will_say("sorry", {"font": "times"})
+    assert error(send_picture(asha, picture()))["code"] == "ai_bad_answer"
     assert len(asha.ok("get", "/templates")) == 4
 
 
@@ -327,10 +398,11 @@ def test_picture_bomb_is_refused(asha, ai):
 
 
 def test_template_edits_must_still_compile(asha, ai):
-    ai.will_say(block(GOOD) + EXTRA)
+    ai.will_say(LOOK)
     template = send_picture(asha, picture()).json()
     one = f"/templates/{template['id']}"
-    for preamble in (GOOD + "\\oops", "\\documentclass{article}", GOOD + "\\begin{document}"):
+    good = template["preamble"]
+    for preamble in (good + "\\oops", "\\documentclass{article}", good + "\\begin{document}"):
         response = asha.call("patch", one, json={"revision": 1, "preamble": preamble})
         assert response.status_code == 422
         assert error(response)["code"] == "template_invalid"

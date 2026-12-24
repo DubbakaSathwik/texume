@@ -6,7 +6,7 @@ Browser: static Next.js app
 One Render service (Docker, started by scripts/start.sh)
    API: FastAPI, user 10002. Also serves the finished website
       |-- MongoDB Atlas    all saved data
-      |-- NVIDIA API       sort, fill, repair, import
+      |-- Gemini (import), Groq (sort, fill, repair), NVIDIA (backup)
       v  127.0.0.1:8123, shared secret header
    Compiler: FastAPI, root, without any keys
       v
@@ -104,7 +104,7 @@ See `SECURITY.md` for sign-in, access, compiler isolation, uploads and limits.
 | Service | Variable | Secret |
 |---|---|---|
 | Frontend | `NEXT_PUBLIC_API_BASE_URL` | No. `same-origin` in the image. A build stops if it is missing or unsafe |
-| Backend | `MONGODB_URI`, `NVIDIA_API_KEY`, `COMPILER_SHARED_SECRET` | Yes |
+| Backend | `MONGODB_URI`, `GEMINI_API_KEY`, `COMPILER_SHARED_SECRET` | Yes |
 | Backend | `APP_ENV`, `MONGODB_DB_NAME`, `CORS_ALLOWED_ORIGINS`, `COMPILER_URL`, `AI_TEXT_MODEL`, `AI_VISION_MODEL`, `AI_DAILY_LIMIT`, `ADDRESS_REQUESTS_PER_MINUTE`, `MIGRATE_ON_START`, `SITE_FOLDER` | No |
 | Compiler | `COMPILER_SHARED_SECRET` | Yes |
 
@@ -121,7 +121,7 @@ After signing up or in, the backend gives the browser a session token, which `li
 Every change is written to the browser first (`lib/drafts.ts`) and removed once the server has it. Text left by a closed tab comes back when that page opens. If the server's copy changed meanwhile, the person chooses "Keep mine" or "Use the other one". If a save reached the server but its answer was lost, it counts as saved.
 
 ## Capacity and growth
-60 users with 7 sections and 10 resumes each should stay in the tens of megabytes. The first limits to be felt are likely compile speed at 0.1 CPU, sleeping services, and NVIDIA's request limit. Paid Render and Atlas plans need configuration changes only.
+60 users with 7 sections and 10 resumes each should stay in the tens of megabytes. The first limits to be felt are likely compile speed at 0.1 CPU, sleeping services, and Groq's request limit. Paid Render and Atlas plans need configuration changes only.
 
 ## Testing
-Backend: pytest against a real disposable MongoDB, with recorded or fake AI replies in CI and a separate manual run against the real NVIDIA API. Frontend: Vitest and Playwright at 1280 and 390 px, compared with `design/reference/`. Compiler: a set of good, broken and harmful files.
+Backend: pytest against a real disposable MongoDB, with recorded or fake AI replies in CI and a separate manual run against the real AI services. Frontend: Vitest and Playwright at 1280 and 390 px, compared with `design/reference/`. Compiler: a set of good, broken and harmful files.

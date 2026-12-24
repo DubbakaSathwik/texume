@@ -1,5 +1,5 @@
 /**
- * Stands in for NVIDIA in the browser tests: same address and reply shape, prepared answers.
+ * Stands in for the AI services in the browser tests: same address and reply shape, prepared answers.
  * It shows that the parts are joined. It says nothing about how well real AI does.
  */
 import { createServer } from "node:http";
@@ -41,9 +41,21 @@ function answer(system, user) {
     const tex = between(user, "Document:\n<user_data>\n", "\n</user_data>");
     return `\`\`\`latex\n${tex.replaceAll("\\badcommand", "")}\n\`\`\``;
   }
-  // Rebuilding a picture: hand back the example the prompt contains, in another colour.
-  const example = between(user, "```latex\n", "```").replace("\\large\\bf", "\\Large\\bf");
-  return `\`\`\`latex\n${example}\`\`\`\n{"section_order": ["projects"], "closest": "classic"}`;
+  // Describing a picture: a design with a band and a sidebar.
+  return JSON.stringify({
+    font: "helvetica",
+    name: { size_pt: 24, capitals: true },
+    headings: { size_pt: 12, capitals: true, line: "below" },
+    band: { color: "333333", height_mm: 36 },
+    sidebar: {
+      side: "left",
+      color: "D9D9D9",
+      width_percent: 35,
+      sections: ["tech_stack"],
+      contact: true,
+    },
+    section_order: ["projects"],
+  });
 }
 
 createServer(async (request, response) => {

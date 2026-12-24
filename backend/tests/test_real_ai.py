@@ -1,8 +1,8 @@
-"""Uses the real NVIDIA API. Not part of the normal run:
+"""Uses the real AI services. Not part of the normal run:
 
-    NVIDIA_API_KEY=... uv run pytest -m real_ai -s
+    GEMINI_API_KEY=... GROQ_API_KEY=... NVIDIA_API_KEY=... uv run pytest -m real_ai -s
 
-Where a proxy adds the key, any non-empty NVIDIA_API_KEY works.
+Where a proxy adds the keys, any non-empty values work.
 """
 
 import os
@@ -15,6 +15,7 @@ from app.main import create_app
 from app.models.content import Kind
 from app.services import render
 
+SERVICES = ("gemini", "groq", "nvidia")
 pytestmark = pytest.mark.real_ai
 
 HISTORIES = {
@@ -60,9 +61,8 @@ experience. Education: BCA, Seaside College, 2023 to 2026.""",
 
 @pytest.fixture(scope="module")
 def person(settings):
-    real = make_settings(
-        mongodb_db_name=settings.mongodb_db_name, nvidia_api_key=os.environ["NVIDIA_API_KEY"]
-    )
+    keys = {f"{name}_api_key": os.environ[f"{name.upper()}_API_KEY"] for name in SERVICES}
+    real = make_settings(mongodb_db_name=settings.mongodb_db_name, **keys)
     with TestClient(create_app(real)) as client:
         yield lambda: Person(client)
 
