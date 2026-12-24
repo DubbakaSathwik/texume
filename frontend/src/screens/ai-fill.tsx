@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import { Flags } from "@/components/flags";
+import { SaveStatus } from "@/components/auto-save";
 import { Gate, LoadFailed, Loading } from "@/components/gate";
 import { ArrowLeft } from "@/components/icons";
 import { SectionList } from "@/components/section-list";
@@ -33,6 +34,7 @@ import { explain } from "@/lib/errors";
 import { useSession } from "@/lib/session";
 import { filled, move, startingPlan, usualPlan } from "@/lib/section-plan";
 import { sheetSections, type SheetSection } from "@/lib/tex";
+import { fetchKept, useKeptForm } from "@/lib/use-kept";
 import { useLoad } from "@/lib/use-load";
 
 export const AiFill = () => (
@@ -43,13 +45,27 @@ export const AiFill = () => (
 
 function Load({ me }: { me: Me }) {
   const id = useSearchParams().get("id") ?? "";
-  const loaded = useLoad(() => Promise.all([api.resume(id), api.sections()]));
+  const loaded = useLoad(() =>
+    Promise.all([api.resume(id), api.sections(), fetchKept(`fill:${id}`)]),
+  );
   if (loaded.error !== null) return <LoadFailed error={loaded.error} retry={loaded.retry} />;
   if (!loaded.data) return <Loading />;
-  return <Steps me={me} first={loaded.data[0]} sections={loaded.data[1]} />;
+  return <Steps me={me} first={loaded.data[0]} sections={loaded.data[1]} kept={loaded.data[2]} />;
 }
 
-function Steps({ me, first, sections }: { me: Me; first: Resume; sections: Section[] }) {
+const NO_ANSWERS: Record<string, string> = {};
+
+function Steps({
+  me,
+  first,
+  sections,
+  kept,
+}: {
+  me: Me;
+  first: Resume;
+  sections: Section[];
+  kept: string;
+}) {
   const { refresh } = useSession();
   const ready = sections.filter(filled);
   const waiting = sections.filter((s) => s.pending);
@@ -59,7 +75,8 @@ function Steps({ me, first, sections }: { me: Me; first: Resume; sections: Secti
   const [advice, setAdvice] = useState<Suggestion | null>(null);
   const [drafted, setDrafted] = useState<Flag[]>([]);
   const [questions, setQuestions] = useState<Question[]>([]);
-  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const form = useKeptForm(`fill:${first.id}`, kept, NO_ANSWERS);
+  const answers = form.value;
   const [resume, setResume] = useState(first);
   const [busy, setBusy] = useState<"" | "checking" | "filling" | "advising" | "drafting">("");
   const [failure, setFailure] = useState("");
@@ -108,7 +125,7 @@ function Steps({ me, first, sections }: { me: Me; first: Resume; sections: Secti
     setFailure("");
     try {
       const { text, flags } = await api.draftObjective(plan.level ?? null);
-      setAnswers((all) => ({ ...all, [id]: text }));
+      form.update({ [id]: text });
       setDrafted(flags);
     } catch (error) {
       setFailure(explain(error));
@@ -126,6 +143,7 @@ function Steps({ me, first, sections }: { me: Me; first: Resume; sections: Secti
       const now = await api.resume(first.id);
       setResume(await api.fill(first.id, chosen, given, now.revision));
       setStep(2);
+      void form.clear();
     } catch (error) {
       setFailure(explain(error));
     }
@@ -303,7 +321,7 @@ function Steps({ me, first, sections }: { me: Me; first: Resume; sections: Secti
                         disabled={busy !== ""}
                         onChange={(event) => {
                           setDrafted([]);
-                          setAnswers({ ...answers, [question.id]: event.target.value });
+                          form.update({ [question.id]: event.target.value });
                         }}
                         className="field w-full resize-y border-b-2 border-mauve bg-transparent py-10 text-[17px] leading-[1.5] font-normal text-ink placeholder:text-taupe"
                       />
@@ -313,9 +331,7 @@ function Steps({ me, first, sections }: { me: Me; first: Resume; sections: Secti
                         maxLength={2000}
                         placeholder={question.hint}
                         disabled={busy !== ""}
-                        onChange={(event) =>
-                          setAnswers({ ...answers, [question.id]: event.target.value })
-                        }
+                        onChange={(event) => form.update({ [question.id]: event.target.value })}
                         className="field h-54 w-full border-b-2 border-mauve bg-transparent text-[19px] font-normal text-ink placeholder:text-taupe"
                       />
                     )}
@@ -335,6 +351,10 @@ function Steps({ me, first, sections }: { me: Me; first: Resume; sections: Secti
                   )}
                 </div>
               ))}
+              <SaveStatus
+                autosave={form.autosave}
+                idle={form.found ? "We kept what you typed last time." : ""}
+              />
               {failure && <Problem>{failure}</Problem>}
               {busy === "filling" ? (
                 <div

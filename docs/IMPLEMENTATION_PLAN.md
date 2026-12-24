@@ -45,10 +45,10 @@ Full test suites, security review, GitHub Actions (quality, tests, security, bui
 Run and see errors, AI help and changes, full screen, print. **Status:** done and live.
 
 ## Phase 6: Sections
-Eleven sections, checklist, order, AI advice, one file per section, page margins. **Status:** done, waits for the owner's merge.
+Eleven sections, checklist, order, AI advice, one file per section, page margins. **Status:** done.
 
 ## Phase 7: ATS review
-Role and job description, reviews by Gemini, Groq and NVIDIA, and one review of the three. **Status:** todo. Steps are in `handoffs/PHASE_6_HANDOFF.md`.
+Role and job description, reviews by Gemini, Groq and NVIDIA, and one review of the three. **Status:** done.
 
 ## Phase 8: History and automatic saving
-Owner, 24 Dec 2026: each person's edited resumes are kept in MongoDB in their profile for 30 days, so that work is easy to resume; everything saves by itself, with an auto-save button; nothing is lost when the internet or something else fails. **Status:** todo. Steps are in `handoffs/PHASE_6_HANDOFF.md`.
+Owner, 24 Dec 2026: each person's edited resumes are kept in MongoDB in their profile for 30 days, so that work is easy to resume; everything saves by itself, with an auto-save button; nothing is lost when the internet or something else fails. **Status:** done. Phases 6 to 8 wait for the owner's merge in one pull request.

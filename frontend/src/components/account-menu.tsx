@@ -70,6 +70,9 @@ export function AccountMenu({ me }: { me: Me }) {
           <Link href="/create-profile" className={item}>
             Edit profile
           </Link>
+          <Link href="/history" className={item}>
+            History
+          </Link>
           <button type="button" className={item} onClick={() => void signOut()}>
             Sign out
           </button>

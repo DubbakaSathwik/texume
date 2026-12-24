@@ -393,6 +393,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/resumes/{resume_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore
+         * @description Brings back a version from the history. The text from before can be undone to.
+         */
+        post: operations["restore_api_v1_resumes__resume_id__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/resumes/{resume_id}/sections": {
         parameters: {
             query?: never;
@@ -527,6 +547,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/resumes/{resume_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Last Review */
+        get: operations["last_review_api_v1_resumes__resume_id__review_get"];
+        put?: never;
+        /**
+         * Review
+         * @description Three separate AI reviews and one of them together. Judges the finished PDF.
+         */
+        post: operations["review_api_v1_resumes__resume_id__review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Versions */
+        get: operations["list_versions_api_v1_versions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/versions/{version_id}/compile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Compile Version */
+        post: operations["compile_version_api_v1_versions__version_id__compile_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/drafts/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Draft */
+        get: operations["get_draft_api_v1_drafts__key__get"];
+        /**
+         * Save Draft
+         * @description The newest text wins. An empty text removes the draft.
+         */
+        put: operations["save_draft_api_v1_drafts__key__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -570,6 +666,23 @@ export interface components {
             /** New */
             new: string;
         };
+        /**
+         * Check
+         * @description Something measured in the PDF, not judged by AI.
+         */
+        Check: {
+            /** Name */
+            name: string;
+            /** Ok */
+            ok: boolean;
+            /** Note */
+            note: string;
+        };
+        /** DraftIn */
+        DraftIn: {
+            /** Text */
+            text: string;
+        };
         /** DraftOut */
         DraftOut: {
             /** Text */
@@ -601,6 +714,28 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** Final */
+        Final: {
+            /** Score */
+            score: number;
+            /** Summary */
+            summary: string;
+            /**
+             * Agree
+             * @default []
+             */
+            agree?: string[];
+            /**
+             * Differ
+             * @default []
+             */
+            differ?: string[];
+            /**
+             * Fix First
+             * @default []
+             */
+            fix_first?: string[];
+        };
         /**
          * Flag
          * @description Something the user should look at before trusting the text.
@@ -622,11 +757,20 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** KeptDraft */
+        KeptDraft: {
+            /** Text */
+            text: string;
+        };
         /**
          * Kind
          * @enum {string}
          */
         Kind: "objective" | "projects" | "experience" | "education" | "tech_stack" | "achievements" | "certificates" | "activities" | "languages" | "interests" | "hobbies";
+        /** LastReview */
+        LastReview: {
+            review: components["schemas"]["ReviewOut"] | null;
+        };
         /** LevelIn */
         LevelIn: {
             /** Level */
@@ -739,6 +883,21 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** RestoreVersionIn */
+        RestoreVersionIn: {
+            /** Revision */
+            revision: number;
+            /** Version Id */
+            version_id: string;
+        };
+        /** Result */
+        Result: {
+            /** Checks */
+            checks: components["schemas"]["Check"][];
+            /** Reviews */
+            reviews: components["schemas"]["Reviewed"][];
+            final: components["schemas"]["Final"] | null;
+        };
         /** ResumeEditIn */
         ResumeEditIn: {
             /** Tex */
@@ -823,6 +982,84 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** Review */
+        Review: {
+            /** Score */
+            score: number;
+            /** Summary */
+            summary: string;
+            /**
+             * Strengths
+             * @default []
+             */
+            strengths?: string[];
+            /**
+             * Layout
+             * @default []
+             */
+            layout?: string[];
+            /**
+             * Missing
+             * @default []
+             */
+            missing?: string[];
+            /**
+             * Missing Words
+             * @default []
+             */
+            missing_words?: string[];
+            /**
+             * Fix First
+             * @default []
+             */
+            fix_first?: string[];
+        };
+        /** ReviewIn */
+        ReviewIn: {
+            /** Revision */
+            revision: number;
+            /** Role */
+            role: string;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "student" | "experienced";
+            /**
+             * Job
+             * @default
+             */
+            job?: string;
+        };
+        /** ReviewOut */
+        ReviewOut: {
+            /** Role */
+            role: string;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "student" | "experienced";
+            /** Job */
+            job: string;
+            result: components["schemas"]["Result"];
+            /** Resume Revision */
+            resume_revision: number;
+            /**
+             * Made At
+             * Format: date-time
+             */
+            made_at: string;
+        };
+        /** Reviewed */
+        Reviewed: {
+            /**
+             * Service
+             * @enum {string}
+             */
+            service: "gemini" | "groq" | "nvidia";
+            review: components["schemas"]["Review"] | null;
         };
         /** RevisionIn */
         RevisionIn: {
@@ -999,6 +1236,13 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /** VersionList */
+        VersionList: {
+            /** Items */
+            items: components["schemas"]["VersionSummary"][];
+            /** Has More */
+            has_more: boolean;
+        };
         /** VersionOut */
         VersionOut: {
             /** Text */
@@ -1007,6 +1251,25 @@ export interface components {
             source: string;
             /** Version */
             version: number;
+            /**
+             * Saved At
+             * Format: date-time
+             */
+            saved_at: string;
+        };
+        /** VersionSummary */
+        VersionSummary: {
+            /** Id */
+            id: string;
+            /** Resume Id */
+            resume_id: string;
+            /** Template Name */
+            template_name: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "start" | "edit" | "change" | "fill" | "repair" | "undo" | "restore";
             /**
              * Saved At
              * Format: date-time
@@ -1808,6 +2071,41 @@ export interface operations {
             };
         };
     };
+    restore_api_v1_resumes__resume_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resume_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreVersionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     save_sections_api_v1_resumes__resume_id__sections_put: {
         parameters: {
             query?: never;
@@ -2035,6 +2333,197 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AskOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    last_review_api_v1_resumes__resume_id__review_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resume_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LastReview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_api_v1_resumes__resume_id__review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resume_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_versions_api_v1_versions_get: {
+        parameters: {
+            query?: {
+                resume?: string | null;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compile_version_api_v1_versions__version_id__compile_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_draft_api_v1_drafts__key__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeptDraft"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_draft_api_v1_drafts__key__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

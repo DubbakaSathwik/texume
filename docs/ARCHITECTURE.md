@@ -18,7 +18,7 @@ If either program stops, the container stops and Render starts a new one. In dev
 ## Frontend limits
 Static export has no server features: no server actions, route handlers, middleware or runtime rendering. Every private page loads its data from the backend after sign-in. Resume pages use a query parameter (`/editor?id=...`), because dynamic paths are not known at build time.
 
-Routes: `/`, `/create-profile`, `/templates`, `/my-details`, `/editor`, `/ai-fill`.
+Routes: `/`, `/create-profile`, `/templates`, `/my-details`, `/editor`, `/ai-fill`, `/review`, `/history`.
 
 ## Repository layout
 
@@ -78,6 +78,12 @@ Repository functions require the verified user and add `owner_uid` to every quer
 | `POST /resumes/{id}/fill` | Fill from chosen sections and answers |
 | `POST /resumes/{id}/compile` | Return the PDF or errors with line numbers |
 | `POST /resumes/{id}/repair` | AI repair, up to 3 attempts |
+| `GET /resumes/{id}/review` | The last ATS review |
+| `POST /resumes/{id}/review` | Three AI reviews and one of them together |
+| `GET /versions` | Earlier versions, of one resume or all |
+| `POST /versions/{id}/compile` | PDF of an earlier version |
+| `POST /resumes/{id}/restore` | Bring back an earlier version |
+| `GET /drafts/{key}`, `PUT /drafts/{key}` | Unfinished work: `profile`, `paste`, `fill:{id}`, `review:{id}` |
 | `POST /resumes/{id}/ask` | AI help: an answer and, if wanted, a proposed change. Saves nothing |
 
 Compiler: `GET /health`, and `POST /compile` with the shared secret.
@@ -89,6 +95,12 @@ A template is a LaTeX preamble that defines five commands: `\resumeheader`, `\se
 
 ## Section files, order and margins
 `frontend/src/lib/tex-files.ts` cuts the document at its `\section` lines into files and joins them again without changing a character. It also moves sections and reads and writes the margins. The backend always gets the whole document.
+
+## ATS review
+`services/reviewing.py` makes the PDF, reads its text as software would, measures it, hides contact details, and asks the three services at the same time. A service that fails is left out and named. Then one more answer (Groq, or NVIDIA) reviews the reviews. "Missing" words that are in the resume are removed by code.
+
+## Saving
+`useAutosave` sends text shortly after typing stops, keeps it in the browser until the server has it, and sends it when the connection returns. `useKept` does the same for unfinished work. The auto-save switch is remembered in each browser.
 
 ## Section text
 Sections are Markdown in a fixed shape: `### Title | Detail | Date`, an optional `Link:` line, then `- ` points. Text in this shape is filled without AI. Other text is structured by AI first, then checked.

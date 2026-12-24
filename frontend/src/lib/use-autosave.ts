@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { autoSaveOn, useAutoSaveOn } from "./auto-save";
 import { clearDraft, writeDraft } from "./drafts";
 
 export type SaveState = "saved" | "waiting" | "saving" | "failed";
@@ -16,11 +17,14 @@ const WAIT = 900;
 /**
  * Saves text shortly after typing stops, one request at a time.
  * A failed save keeps the text. It is tried again on the next change, when the connection
- * returns, or when the page is next opened.
+ * returns, or when the page is next opened. With auto-save switched off, text waits in this
+ * browser until `flush`, which every button that needs the text calls first.
  */
 export function useAutosave(target: Target) {
   const [state, setState] = useState<SaveState>("saved");
   const [error, setError] = useState<unknown>(null);
+  const [savedAt, setSavedAt] = useState<Date | null>(null);
+  const on = useAutoSaveOn();
   const text = useRef<string | null>(null); // what still needs saving
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const running = useRef<Promise<boolean> | null>(null);
@@ -48,6 +52,7 @@ export function useAutosave(target: Target) {
             writeDraft(draft, { text: text.current, revision: revision() });
         }
         setState("saved");
+        setSavedAt(new Date());
         setError(null);
         return true;
       } catch (problem) {
@@ -68,7 +73,7 @@ export function useAutosave(target: Target) {
       writeDraft(draft, { text: value, revision: revision() });
       setState("waiting");
       clearTimeout(timer.current);
-      timer.current = setTimeout(() => void flush(), WAIT);
+      if (autoSaveOn()) timer.current = setTimeout(() => void flush(), WAIT);
     },
     [flush],
   );
@@ -83,16 +88,21 @@ export function useAutosave(target: Target) {
   }, []);
 
   useEffect(() => {
-    const online = () => text.current !== null && void flush();
+    const online = () => text.current !== null && autoSaveOn() && void flush();
     window.addEventListener("online", online);
     return () => {
       window.removeEventListener("online", online);
-      if (text.current !== null) void flush(); // moving to another screen
+      if (text.current !== null && autoSaveOn()) void flush(); // moving to another screen
     };
   }, [flush]);
+
+  useEffect(() => {
+    if (on && text.current !== null) void flush(); // just switched on
+    if (!on) clearTimeout(timer.current);
+  }, [on, flush]);
 
   /** True while some text is not on the server yet. */
   const pending = useCallback(() => text.current !== null, []);
 
-  return { state, error, change, flush, drop, pending };
+  return { state, error, savedAt, change, flush, drop, pending };
 }

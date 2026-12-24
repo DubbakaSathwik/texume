@@ -72,5 +72,13 @@
 | D-51 | Section files are a view in the editor. One LaTeX document is stored and compiled | Nothing can get out of step, and Download, Print, AI help and Undo work as before |
 | D-52 | Moving a section, removing one or changing margins edits the document as text, and can be undone | The person's own edits in the code stay |
 | D-53 | Margins are stored in the document's `geometry` line, 5 to 60 mm | No extra setting to keep in step with the code |
+| D-54 | The ATS score asks Gemini, Groq and NVIDIA separately, without the backup rule | Owner wants three opinions. A backup would let one service answer twice |
+| D-55 | The final score always lies between the lowest and highest of the three | An AI that reads reviews should not invent its own scale |
+| D-56 | Name, email, phone and links are taken out before a review | They are not needed to judge a resume, and three companies receive the text |
+| D-57 | Page count, contact details, columns and readable text are measured by code | These have right answers. AI only judges the rest |
+| D-58 | 30 days applies to earlier versions, unfinished work and reviews. Resumes stay until the person deletes them | Owner asked for a 30-day history. Deleting whole resumes by age would lose work, which is the opposite of the request |
+| D-59 | Typing within 10 minutes is one version; at most 60 versions for a resume and 400 for a person | Atlas Free holds about 512 MB |
+| D-60 | Auto-save is a switch, on by default. Switched off, text still waits in the browser | Owner asked for a button. Nothing is lost either way |
+| D-61 | Owner, 24 Dec 2026: Phases 6, 7 and 8 come in one pull request | Replaces the stop after each phase for these three only |
 
 Superseded: D-41 by D-45. D-02 by D-43. D-31 now uses one deploy hook. Separate Render services. Firebase, Clerk, Vite and Google Cloud Run from the first plan.

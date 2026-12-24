@@ -24,6 +24,9 @@ All features are for signed-in users unless noted. Data access is "owner only" t
 | F-14b | Full screen and print layout | owner | Editor | `/compile` | none stored | Whole pages, zoom, prints only the pages |
 | F-14c | One file per section | owner | Editor | `PUT /resumes/{id}` | resumes | Same paper; errors name the file |
 | F-14d | Move or remove sections, page margins | owner | Editor | `PUT /resumes/{id}` | resumes | Text unchanged; can be undone |
+| F-19 | ATS score from three AIs and one final review | owner | ATS score | `/resumes/{id}/review` | reviews | Services judged apart; contact details not sent; failures named |
+| F-20 | History for 30 days | owner | History | `/versions`, `/restore` | versions | Removed by MongoDB; restore can be undone |
+| F-21 | Auto-save switch, unfinished work on every device | owner | All forms | `/drafts` | drafts | Offline, reload, second device |
 | F-16 | Download PDF | 011 | Editor | `/compile` | none stored | File opens; text can be selected |
 | F-17 | Mobile layout | 014 | All | none | none | Playwright at 390 px; no sideways scroll at 360 px |
 | F-18 | Error and empty states | 015 | All | all | none | Offline, sleeping server, AI busy, not found |

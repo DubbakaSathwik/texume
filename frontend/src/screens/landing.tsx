@@ -29,7 +29,7 @@ const QUESTIONS = [
   ],
   [
     "Where does my text go?",
-    "Your account and resumes are saved in Texume's database, and no other user can open them. When you use an AI button, pictures and PDFs go to Google's Gemini, and text goes to Groq. NVIDIA is the backup for both. Leave out anything you do not want to share, such as ID numbers.",
+    "Your account and resumes are saved in Texume's database, and no other user can open them. When you use an AI button, pictures and PDFs go to Google's Gemini, and text goes to Groq. NVIDIA is the backup for both. An ATS score sends your resume's text to all three, without your name and contact details. Leave out anything you do not want to share, such as ID numbers.",
   ],
   [
     "Can I bring my own template?",

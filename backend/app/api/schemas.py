@@ -19,6 +19,7 @@ from app.models.content import TITLES, Flag, Kind, Level
 from app.repositories.base import Doc
 from app.services.filling import Question
 from app.services.latex_text import safe_url
+from app.services.reviewing import Result
 
 
 def _tidy(value: object) -> object:
@@ -203,6 +204,61 @@ class AskIn(In):
     earlier: Annotated[list[Turn], Field(max_length=6)] = []
 
 
+class ReviewIn(In):
+    revision: Revision
+    role: Annotated[str, Tidy, Text, Field(min_length=2, max_length=120)]
+    level: Level
+    job: Annotated[
+        str, Text, AfterValidator(str.strip), Field(max_length=6_000, validate_default=True)
+    ] = ""
+
+    @field_validator("job")
+    @classmethod
+    def needed(cls, value: str, info: ValidationInfo) -> str:
+        if info.data.get("level") == "experienced" and len(value) < 40:
+            raise ValueError("Paste the job description. Only students and freshers can skip it")
+        return value
+
+
+class ReviewOut(BaseModel):
+    role: str
+    level: Level
+    job: str
+    result: Result
+    resume_revision: int
+    made_at: datetime
+
+
+class LastReview(BaseModel):
+    review: ReviewOut | None
+
+
+class VersionSummary(BaseModel):
+    id: str
+    resume_id: str
+    template_name: str
+    reason: Literal["start", "edit", "change", "fill", "repair", "undo", "restore"]
+    saved_at: datetime
+
+
+class VersionList(BaseModel):
+    items: list[VersionSummary]
+    has_more: bool
+
+
+class RestoreVersionIn(In):
+    revision: Revision
+    version_id: Annotated[str, Field(max_length=40)]
+
+
+class DraftIn(In):
+    text: Annotated[str, Text, Field(max_length=45_000)]
+
+
+class KeptDraft(BaseModel):
+    text: str
+
+
 class ChangeOut(BaseModel):
     old: str
     new: str
@@ -294,6 +350,13 @@ def section_out(kind: Kind, doc: Doc | None) -> SectionOut:
         return SectionOut.model_validate(base)
     names = ("active", "pending", "history", "revision")
     return SectionOut.model_validate({**base, **{name: doc[name] for name in names}})
+
+
+def review_out(doc: Doc) -> ReviewOut:
+    names = ("role", "level", "job", "result", "resume_revision")
+    return ReviewOut.model_validate(
+        {**{name: doc[name] for name in names}, "made_at": doc["updated_at"]}
+    )
 
 
 def summary(doc: Doc) -> dict[str, Any]:

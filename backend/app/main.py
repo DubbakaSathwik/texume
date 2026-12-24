@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 from starlette.middleware.cors import CORSMiddleware
 
-from app.api import account, resumes, sections, templates
+from app.api import account, history, resumes, sections, templates
 from app.core import errors
 from app.core.config import Settings
 from app.core.middleware import RateLimiter, RequestMiddleware
@@ -123,7 +123,7 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
         return JSONResponse(reply, 200 if healthy else 503)
 
     api = APIRouter(prefix="/api/v1")
-    for module in (account, sections, templates, resumes):
+    for module in (account, sections, templates, resumes, history):
         api.include_router(module.router)
     app.include_router(api)
     if config.site_folder:  # last, because it answers every other address

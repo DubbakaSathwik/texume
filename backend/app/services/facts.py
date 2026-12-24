@@ -30,6 +30,11 @@ def _words(text: str) -> list[str]:
     return _WORD.findall(text)
 
 
+def words(text: str) -> list[str]:
+    """The words of a text in one common form, for comparing."""
+    return [_normal(word) for word in _words(text)]
+
+
 def _source_words(text: str) -> set[str]:
     known: set[str] = set()
     for word in _words(text):

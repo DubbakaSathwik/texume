@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AskAi, type Message } from "@/components/ask-ai";
+import { AutoSaveSwitch, SaveStatus } from "@/components/auto-save";
 import { Flags } from "@/components/flags";
 import { FullPreview } from "@/components/full-preview";
 import { Gate, LoadFailed, Loading } from "@/components/gate";
@@ -14,6 +15,7 @@ import { SectionsDialog } from "@/components/sections-dialog";
 import { SourceEditor, type SourceHandle } from "@/components/source-editor";
 import { Button, ButtonLink, iconButton, Problem, textLink, WaitingBar } from "@/components/ui";
 import { api, ApiError, type LatexError, type Me, type Pdf, type Resume } from "@/lib/api";
+import { useAutoSaveOn } from "@/lib/auto-save";
 import { readDraft } from "@/lib/drafts";
 import { explain, hasCode } from "@/lib/errors";
 import { hint } from "@/lib/latex-hints";
@@ -60,6 +62,7 @@ const watchRoom = (changed: () => void) => {
 
 function Workspace({ first, me }: { first: Resume; me: Me }) {
   const { refresh } = useSession();
+  const autoSave = useAutoSaveOn();
   const editor = useRef<SourceHandle>(null);
   const draftKey = `resume:${first.id}`;
   // Text from last time that never reached the server
@@ -330,12 +333,15 @@ function Workspace({ first, me }: { first: Resume; me: Me }) {
         : busy !== ""
           ? "Running"
           : autosave.state !== "saved"
-            ? "Saving"
+            ? autosave.state === "waiting" && !autoSave
+              ? "Not saved"
+              : "Saving"
             : { ok: "No errors", failed: "Has an error", never: "Changed, not run" }[
                 resume.compile_status
               ];
   const downloadText = busy === "downloading" ? "Preparing" : "Download PDF";
   const fillLink = `/ai-fill?id=${first.id}`;
+  const reviewLink = `/review?id=${first.id}`;
 
   return (
     <div className="flex h-dvh flex-col web:h-auto web:min-h-dvh wide:h-dvh">
@@ -359,6 +365,7 @@ function Workspace({ first, me }: { first: Resume; me: Me }) {
           <Button aria-expanded={asking} onClick={() => setAsking(!asking)}>
             AI help
           </Button>
+          <ButtonLink href={reviewLink}>ATS score</ButtonLink>
           <ButtonLink look="gold" href={fillLink}>
             AI fill
           </ButtonLink>
@@ -492,6 +499,12 @@ function Workspace({ first, me }: { first: Resume; me: Me }) {
             <Button className="bg-paper" disabled={busy !== ""} onClick={() => void print()}>
               {busy === "printing" ? "Preparing" : "Print"}
             </Button>
+            <ButtonLink className="bg-paper" href={`/history?id=${first.id}`}>
+              History
+            </ButtonLink>
+            <ButtonLink className="bg-paper web:hidden" href={reviewLink}>
+              ATS score
+            </ButtonLink>
           </div>
           {margins && (
             <MarginsPanel
@@ -576,7 +589,13 @@ function Workspace({ first, me }: { first: Resume; me: Me }) {
       )}
 
       <footer className="flex min-h-40 flex-none flex-wrap items-center justify-between gap-x-24 gap-y-4 px-24 pt-10 text-[14px] text-muted web:px-20 web:pr-32 web:pb-10">
-        <span role="status">{notice || "Saved as you type"}</span>
+        <span className="flex flex-wrap items-center gap-x-14">
+          <AutoSaveSwitch />
+          <SaveStatus autosave={autosave} idle="All saved" />
+          <span role="status" className="font-semibold text-ink">
+            {notice}
+          </span>
+        </span>
         {resume.can_undo && (
           <button
             type="button"
