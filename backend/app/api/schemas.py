@@ -15,10 +15,11 @@ from pydantic import (
     field_validator,
 )
 
-from app.models.content import TITLES, Flag, Kind
+from app.models.content import TITLES, Flag, Kind, Level
 from app.repositories.base import Doc
 from app.services.filling import Question
 from app.services.latex_text import safe_url
+from app.services.reviewing import Result
 
 
 def _tidy(value: object) -> object:
@@ -203,6 +204,61 @@ class AskIn(In):
     earlier: Annotated[list[Turn], Field(max_length=6)] = []
 
 
+class ReviewIn(In):
+    revision: Revision
+    role: Annotated[str, Tidy, Text, Field(min_length=2, max_length=120)]
+    level: Level
+    job: Annotated[
+        str, Text, AfterValidator(str.strip), Field(max_length=6_000, validate_default=True)
+    ] = ""
+
+    @field_validator("job")
+    @classmethod
+    def needed(cls, value: str, info: ValidationInfo) -> str:
+        if info.data.get("level") == "experienced" and len(value) < 40:
+            raise ValueError("Paste the job description. Only students and freshers can skip it")
+        return value
+
+
+class ReviewOut(BaseModel):
+    role: str
+    level: Level
+    job: str
+    result: Result
+    resume_revision: int
+    made_at: datetime
+
+
+class LastReview(BaseModel):
+    review: ReviewOut | None
+
+
+class VersionSummary(BaseModel):
+    id: str
+    resume_id: str
+    template_name: str
+    reason: Literal["start", "edit", "change", "fill", "repair", "undo", "restore"]
+    saved_at: datetime
+
+
+class VersionList(BaseModel):
+    items: list[VersionSummary]
+    has_more: bool
+
+
+class RestoreVersionIn(In):
+    revision: Revision
+    version_id: Annotated[str, Field(max_length=40)]
+
+
+class DraftIn(In):
+    text: Annotated[str, Text, Field(max_length=45_000)]
+
+
+class KeptDraft(BaseModel):
+    text: str
+
+
 class ChangeOut(BaseModel):
     old: str
     new: str
@@ -225,12 +281,36 @@ class ResumeSummary(BaseModel):
     updated_at: datetime
 
 
+class SectionPlan(In):
+    """Which sections a resume should have, and the order of all of them."""
+
+    level: Level | None = None
+    order: Annotated[list[Kind], Field(max_length=20)]
+    chosen: Annotated[list[Kind], Field(max_length=20)]
+
+    @field_validator("order", "chosen")
+    @classmethod
+    def once(cls, value: list[Kind]) -> list[Kind]:
+        return list(dict.fromkeys(value))
+
+
+class LevelIn(In):
+    level: Level | None = None
+
+
+class DraftOut(BaseModel):
+    text: str
+    flags: list[Flag]
+
+
 class ResumeOut(ResumeSummary):
     tex: str
     can_undo: bool
     has_working_version: bool
     flags: list[Flag]
     revision: int
+    template_order: list[Kind]
+    plan: SectionPlan | None
 
 
 class ResumeList(BaseModel):
@@ -239,7 +319,7 @@ class ResumeList(BaseModel):
 
 
 class FillCheckIn(In):
-    sections: Annotated[list[Kind], Field(min_length=1, max_length=7)]
+    sections: Annotated[list[Kind], Field(min_length=1, max_length=20)]
 
 
 class FillCheckOut(BaseModel):
@@ -272,6 +352,13 @@ def section_out(kind: Kind, doc: Doc | None) -> SectionOut:
     return SectionOut.model_validate({**base, **{name: doc[name] for name in names}})
 
 
+def review_out(doc: Doc) -> ReviewOut:
+    names = ("role", "level", "job", "result", "resume_revision")
+    return ReviewOut.model_validate(
+        {**{name: doc[name] for name in names}, "made_at": doc["updated_at"]}
+    )
+
+
 def summary(doc: Doc) -> dict[str, Any]:
     return {
         "id": str(doc["_id"]),
@@ -290,5 +377,7 @@ def resume_out(doc: Doc) -> ResumeOut:
             "has_working_version": doc["last_good_tex"] is not None,
             "flags": doc["flags"],
             "revision": doc["revision"],
+            "template_order": doc["template"]["section_order"],
+            "plan": doc.get("plan"),
         }
     )

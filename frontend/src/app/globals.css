@@ -150,6 +150,16 @@
     transform-origin: left;
     animation: waiting 40s cubic-bezier(0.05, 0.9, 0.2, 1) both;
   }
+  .margin-guide {
+    display: none;
+    position: absolute;
+    inset: var(--guide);
+    border: 1.5px dashed var(--color-gold);
+    pointer-events: none;
+  }
+  .show-margins .margin-guide {
+    display: block;
+  }
   .caret {
     animation: blink 1.1s steps(1) infinite;
   }

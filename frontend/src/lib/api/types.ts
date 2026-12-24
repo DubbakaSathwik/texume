@@ -18,8 +18,14 @@ export type LatexError = { line: number | null; message: string };
 export type Pdf = { blob: Blob; pages: number; revision: number };
 export type Repair = { resume: Resume; fixed: boolean; attempts: number; errors: LatexError[] };
 
+export type Level = Schema["LevelIn"]["level"] & string;
+export type Plan = Schema["SectionPlan"];
+export type Suggestion = Required<Schema["Suggestion"]>;
 export type Turn = Schema["Turn"];
 export type Ask = Omit<Schema["AskOut"], "flags"> & { flags: Flag[] };
+
+export type AtsReview = Schema["ReviewOut"];
+export type ResumeVersion = Schema["VersionSummary"];
 
 export class ApiError extends Error {
   constructor(
@@ -64,7 +70,7 @@ export interface Api {
   resumes(): Promise<ResumeSummary[]>;
   createResume(templateId: string): Promise<Resume>;
   resume(id: string): Promise<Resume>;
-  /** `fromAi` keeps the text from before, for "Undo last AI change" */
+  /** `fromAi` keeps the text from before, for "Undo last change" */
   saveResume(id: string, tex: string, revision: number, fromAi?: boolean): Promise<Resume>;
   deleteResume(id: string): Promise<void>;
   undo(id: string, revision: number): Promise<Resume>;
@@ -72,6 +78,24 @@ export interface Api {
   repair(id: string, revision: number): Promise<Repair>;
   /** Answers, and may propose a change. Saves nothing. */
   ask(id: string, message: string, earlier: Turn[], revision: number): Promise<Ask>;
+  /** Remembers which sections, in which order. Does not change the document. */
+  saveSections(id: string, plan: Plan): Promise<void>;
+  suggestSections(id: string, level: Level | null): Promise<Suggestion>;
+  /** An objective written from the other sections. Saves nothing. */
+  draftObjective(level: Level | null): Promise<{ text: string; flags: Flag[] }>;
+  lastReview(id: string): Promise<AtsReview | null>;
+  /** Three separate AI reviews, and one of them together */
+  review(id: string, asked: Schema["ReviewIn"]): Promise<AtsReview>;
+  /** Earlier versions, newest first. Without a resume: of all of them */
+  versions(
+    resume: string | null,
+    page: number,
+  ): Promise<{ items: ResumeVersion[]; has_more: boolean }>;
+  versionPdf(id: string): Promise<Blob>;
+  restoreVersion(resume: string, version: string, revision: number): Promise<Resume>;
+  /** Unfinished work, or "" */
+  draft(key: string): Promise<string>;
+  saveDraft(key: string, text: string): Promise<void>;
   checkFill(id: string, sections: Kind[]): Promise<Question[]>;
   fill(
     id: string,

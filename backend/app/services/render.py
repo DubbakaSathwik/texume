@@ -6,6 +6,7 @@ from pathlib import Path
 
 from app.models.content import (
     ENTRY_KINDS,
+    POINT_KINDS,
     TITLES,
     Entry,
     Flag,
@@ -75,7 +76,9 @@ def _section(section: SectionContent) -> list[str]:
     for entry in section.entries:
         lines += _entry(entry)
     items = [escape(item) for item in section.items if clean(item)[0]]
-    if items and section.kind in ENTRY_KINDS:
+    if items and section.kind == Kind.objective:
+        lines.append(rf"{{{' '.join(items)}\par}}")
+    elif items and section.kind in ENTRY_KINDS | POINT_KINDS:
         lines += [rf"\point{{{item}}}" for item in items]
     elif items and all(len(item) <= 40 and ":" not in item for item in items):
         lines.append(rf"\items{{{', '.join(items)}}}")

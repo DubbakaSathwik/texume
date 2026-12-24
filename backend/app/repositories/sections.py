@@ -18,6 +18,12 @@ class Sections(OwnedRepository):
         cursor = self._collection.find(self._mine(user, profile_id=profile_id))
         return {Kind(doc["kind"]): doc async for doc in cursor}
 
+    async def texts(self, user: CurrentUser, profile_id: ObjectId) -> dict[Kind, str]:
+        """The sections that have something in them, in the usual order."""
+        saved = await self.all(user, profile_id)
+        texts = {k: doc["active"]["text"] for k, doc in saved.items() if doc["active"]}
+        return {kind: texts[kind] for kind in Kind if texts.get(kind, "").strip()}
+
     async def get(self, user: CurrentUser, profile_id: ObjectId, kind: Kind) -> Doc | None:
         return await self._collection.find_one(
             self._mine(user, profile_id=profile_id, kind=kind.value)

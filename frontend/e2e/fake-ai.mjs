@@ -31,7 +31,27 @@ const sorted = (text) => ({
 
 const between = (text, start, end) => text.split(start).at(-1).split(end)[0];
 
-function answer(system, user) {
+function answer(system, user, model) {
+  if (system.startsWith("You review a resume")) {
+    const score = model.includes("gemini") ? 58 : model.includes("gpt") ? 64 : 71;
+    return JSON.stringify({
+      score,
+      summary: "Clear projects, but few results. It fits a junior web role.",
+      strengths: ["Weather Desk names a real public API.", "The tech stack is easy to scan."],
+      layout: ["One page with clear headings."],
+      missing: ["No dates next to the projects."],
+      missing_words: ["Python", "Docker", "PostgreSQL"], // Python is there, so it is left out
+      fix_first: ["Say how many people use Weather Desk."],
+    });
+  }
+  if (system.startsWith("You are given separate reviews"))
+    return JSON.stringify({
+      score: 65,
+      summary: "A clear start for a junior role that needs results and dates.",
+      agree: ["All three like the clear projects."],
+      differ: ["Gemini scores lower because dates are missing, and it seems right."],
+      fix_first: ["Add dates to each project.", "Say how many people use Weather Desk."],
+    });
   if (system.startsWith("You file")) return JSON.stringify(sorted(user));
   if (system.startsWith("You turn"))
     return JSON.stringify({
@@ -41,6 +61,19 @@ function answer(system, user) {
     const tex = between(user, "Document:\n<user_data>\n", "\n</user_data>");
     return `\`\`\`latex\n${tex.replaceAll("\\badcommand", "")}\n\`\`\``;
   }
+  if (system.startsWith("You advise"))
+    return JSON.stringify({
+      sections: [
+        { kind: "objective", why: "Says at once which role you want." },
+        { kind: "education", why: "You are still studying." },
+        { kind: "projects", why: "Weather Desk is your strongest work." },
+        { kind: "tech_stack", why: "Shows the tools you know." },
+      ],
+      leave_out: [{ kind: "hobbies", why: "Empty, and it adds little." }],
+      tip: "Add a date to each project.",
+    });
+  if (system.startsWith("You write the objective"))
+    return JSON.stringify({ text: "Seeks a web role using Python and React, trained at MIT." });
   if (system.startsWith("You help")) {
     const tex = between(user, "The document:\n<user_data>\n", "\n</user_data>");
     const change = (reply, old, next) =>
@@ -77,14 +110,15 @@ createServer(async (request, response) => {
   let body = "";
   for await (const part of request) body += part;
   if (!body) return response.end("ok");
-  const [system, user] = JSON.parse(body).messages.map((m) =>
+  const { messages, model } = JSON.parse(body);
+  const [system, user] = messages.map((m) =>
     typeof m.content === "string" ? m.content : m.content[0].text,
   );
   await new Promise((done) => setTimeout(done, 600)); // long enough to see the waiting state
   response.setHeader("Content-Type", "text/event-stream");
   response.end(
     `data: ${JSON.stringify({
-      choices: [{ finish_reason: "stop", delta: { content: answer(system, user) } }],
+      choices: [{ finish_reason: "stop", delta: { content: answer(system, user, model) } }],
     })}\n\ndata: [DONE]\n\n`,
   );
 }).listen(PORT, "127.0.0.1");

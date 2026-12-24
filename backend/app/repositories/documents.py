@@ -52,6 +52,13 @@ class Resumes(_Editable):
         order = [("updated_at", DESCENDING), ("_id", DESCENDING)]
         return await cursor.sort(order).skip(skip).limit(limit).to_list(limit)
 
+    async def set_plan(self, user: CurrentUser, item_id: str, plan: Doc) -> bool:
+        """Not a change of the text, so the revision stays. The last choice wins."""
+        done = await self._collection.update_one(
+            self._mine(user, _id=object_id(item_id)), {"$set": {"plan": plan}}
+        )
+        return done.matched_count == 1
+
     async def record_compile(
         self, user: CurrentUser, item_id: str, tex: str, revision: int, ok: bool
     ) -> None:

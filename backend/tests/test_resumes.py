@@ -52,7 +52,6 @@ def test_questions_about_missing_details(asha):
     assert [q["id"] for q in asked] == [
         "date:experience:0",
         "section:education",
-        "section:certificates",
     ]
     assert asked[0]["prompt"] == "When was Web intern?"
 
@@ -66,7 +65,7 @@ def test_answers_are_used_and_skips_leave_no_heading(asha, ai):
         "section:hobbies": "never asked, so ignored",
     }
     ai.will_say()
-    fill(asha, resume, ["experience", "education"], answers).raise_for_status()
+    fill(asha, resume, ["experience", "education", "certificates"], answers).raise_for_status()
     text = pdf_words(asha.ok("post", f"/resumes/{resume['id']}/compile").content)
     assert "June 2026" in text
     assert "Certificates" in text
@@ -254,7 +253,8 @@ def test_import_makes_a_usable_template(asha, ai, kind):
     asha.write("projects", "### Weather Desk")
     asha.write("education", "### B.E. Computer Science")
     resume = new_resume(asha, template["id"])
-    fill(asha, resume, ["projects", "education"]).raise_for_status()
+    assert resume["template_order"] == ["education", "projects"]
+    fill(asha, resume, resume["template_order"]).raise_for_status()
     asha.ok("delete", f"/templates/{template['id']}")
     text = pdf_words(asha.ok("post", f"/resumes/{resume['id']}/compile").content)
     assert text.index("Education") < text.index("Projects")

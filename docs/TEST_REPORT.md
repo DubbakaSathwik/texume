@@ -1,5 +1,36 @@
 # Test report
 
+## Phases 7 and 8: ATS score, history and auto-save, 24 Dec 2026
+| Suite | Result |
+|---|---|
+| Backend, with real MongoDB and compiler | 323 passed, 27 more than Phase 6 |
+| Browser, against the real combined image | 80 passed: 40 at computer size and 40 at phone size |
+| Real AI: a student's resume with and without a job description, and a very long resume with a very long description | 3 of 3 runs got all three reviews and the final one, in about 11 seconds each |
+| A second device, a reload, a lost connection, auto-save off | Nothing typed was lost |
+| Migrations m0001 to m0003 on a new database, twice | Passed |
+
+**Found and fixed on the way:** some advice told people to add skills they may not have. It now says "if you have used it", and the screen says to add only what is true.
+
+One Phase 6 phone test failed once on GitHub: it read the preview before its words were drawn. The app was right and the test was not. It now waits, as does a similar test, and both passed in repeated runs.
+
+GitHub's security check flagged a needless text pattern in the history code, which was removed. This came after the browser run above; the history, review and platform tests were run again on this computer, and GitHub runs everything on the final code.
+
+**Not tested:** Safari, Firefox, real phones, screen readers, the migrations on the live Atlas database, and waiting 30 real days (the removal date and MongoDB's rule for it were checked).
+
+## Phase 6: sections, 24 Dec 2026
+| Suite | Result |
+|---|---|
+| Backend, with real MongoDB and compiler | 296 passed |
+| Browser, against the real combined image | 68 passed: 34 at 1280 px, 34 at 390 px. AI answers are prepared ones |
+| Website unit tests | 19 passed. Splitting and joining gives back exactly the same document, also with odd content |
+| Real AI: 5 histories sorted with the new sections | 5 passed. The prizes were kept, and the hidden instruction was ignored |
+| Real AI: advice and objective, for a student and an experienced person, 2 runs | All usable, no invented names or numbers. The first objectives praised too much ("extensive", "proven"), so the prompt was made stricter |
+| Margins of 8, 18 and 30 mm on Banner and on a sidebar design | Compared by eye. The Banner name was cut off at 8 mm; fixed, with a test |
+
+**Found and fixed on the way:** with one file, a compile error was announced twice to screen readers.
+
+**Not tested:** Safari, Firefox, real phones, screen readers, and `m0002` on the live Atlas database.
+
 ## Phase 5: editor, 24 Dec 2026
 | Suite | Result |
 |---|---|

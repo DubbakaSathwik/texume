@@ -5,6 +5,7 @@ from fastapi import APIRouter, Query, Request, Response
 from app.api.deps import (
     AI_PER_MINUTE,
     COMPILES_PER_MINUTE,
+    REVIEWS_PER_MINUTE,
     CompilerDep,
     ProfileDep,
     ProviderDep,
@@ -17,27 +18,37 @@ from app.api.schemas import (
     FillCheckIn,
     FillCheckOut,
     FillIn,
+    LastReview,
+    LevelIn,
     RepairOut,
+    RestoreVersionIn,
     ResumeEditIn,
     ResumeIn,
     ResumeList,
     ResumeOut,
     ResumeSummary,
+    ReviewIn,
+    ReviewOut,
     RevisionIn,
+    SectionPlan,
     resume_out,
+    review_out,
     summary,
 )
 from app.api.templates import find
 from app.core.auth import CurrentUser, User, limit
 from app.core.errors import AppError, conflict, not_found
-from app.models.content import Kind, ResumeContent
+from app.models.content import ResumeContent
 from app.repositories import Store
 from app.repositories.base import Doc
 from app.services import render
+from app.services.advising import Suggestion, suggest
 from app.services.ai import one_action
 from app.services.asking import ask as ask_ai
 from app.services.filling import build_content, header_of, questions
+from app.services.picture import pdf_pages
 from app.services.repair import repair as repair_tex
+from app.services.reviewing import review as review_resume
 
 MAX_RESUMES = 50
 MAX_TEX = 100_000
@@ -56,6 +67,15 @@ async def _load_at(store: Store, user: CurrentUser, resume_id: str, revision: in
     if doc["revision"] != revision:
         raise conflict()
     return doc
+
+
+async def _save(store: Store, user: CurrentUser, doc: Doc, reason: str, changes: Doc) -> ResumeOut:
+    """Saves a change of the text, and keeps it in the history."""
+    saved = await store.resumes.update(user, str(doc["_id"]), doc["revision"], changes)
+    if not saved:
+        raise conflict()
+    await store.versions.record(user, doc["_id"], doc["tex"], saved, reason)
+    return resume_out(saved)
 
 
 @router.get("")
@@ -108,16 +128,15 @@ async def save_resume(resume_id: str, body: ResumeEditIn, user: User, store: Sto
     changes: Doc = {"tex": body.tex, "compile_status": status}
     if body.from_ai and body.tex != doc["tex"]:
         changes["previous_tex"] = doc["tex"]
-    saved = await store.resumes.update(user, resume_id, body.revision, changes)
-    if not saved:
-        raise conflict()
-    return resume_out(saved)
+    return await _save(store, user, doc, "change" if body.from_ai else "edit", changes)
 
 
 @router.delete("/{resume_id}", status_code=204)
 async def delete_resume(resume_id: str, user: User, store: StoreDep) -> None:
     if not await store.resumes.delete(user, resume_id):
         raise not_found("That resume")
+    for kept in (store.versions, store.drafts, store.reviews):
+        await kept.delete_of(user, resume_id)
 
 
 @router.post("/{resume_id}/undo")
@@ -126,15 +145,44 @@ async def undo(resume_id: str, body: RevisionIn, user: User, store: StoreDep) ->
     doc = await _load_at(store, user, resume_id, body.revision)
     if doc["previous_tex"] is None:
         raise not_found("An earlier version")
-    saved = await store.resumes.update(
-        user,
-        resume_id,
-        body.revision,
-        {"tex": doc["previous_tex"], "previous_tex": doc["tex"], "compile_status": "never"},
-    )
-    if not saved:
-        raise conflict()
-    return resume_out(saved)
+    changes = {"tex": doc["previous_tex"], "previous_tex": doc["tex"], "compile_status": "never"}
+    return await _save(store, user, doc, "undo", changes)
+
+
+@router.post("/{resume_id}/restore")
+async def restore(resume_id: str, body: RestoreVersionIn, user: User, store: StoreDep) -> ResumeOut:
+    """Brings back a version from the history. The text from before can be undone to."""
+    doc = await _load_at(store, user, resume_id, body.revision)
+    version = await store.versions.get(user, body.version_id)
+    if not version or version["resume_id"] != doc["_id"]:
+        raise not_found("That version")
+    changes = {"tex": version["tex"], "previous_tex": doc["tex"], "compile_status": "never"}
+    return await _save(store, user, doc, "restore", changes)
+
+
+@router.put("/{resume_id}/sections", status_code=204)
+async def save_sections(resume_id: str, body: SectionPlan, user: User, store: StoreDep) -> None:
+    """Remembers the choice and order. The document changes only when it is filled."""
+    if not await store.resumes.set_plan(user, resume_id, body.model_dump(mode="json")):
+        raise not_found("That resume")
+
+
+@router.post("/{resume_id}/sections/suggest")
+async def suggest_sections(
+    resume_id: str,
+    body: LevelIn,
+    request: Request,
+    user: User,
+    store: StoreDep,
+    provider: ProviderDep,
+    profile: ProfileDep,
+) -> Suggestion:
+    """What AI would include, in which order, and why. Saves nothing."""
+    limit(request, user, "ai", AI_PER_MINUTE)
+    await _load(store, user, resume_id)
+    texts = await store.sections.texts(user, profile["_id"])
+    async with one_action(store, user):
+        return await suggest(provider, profile["target_role"], body.level, texts)
 
 
 @router.post("/{resume_id}/fill/check")
@@ -163,14 +211,14 @@ async def fill(
     if not content.sections:
         raise AppError(422, "nothing_to_fill", "Those sections are empty. Add details first.")
     template = doc["template"]
-    order = [Kind(name) for name in template["section_order"]]
-    tex = render.render(template["preamble"], content, order)
+    tex = render.render(template["preamble"], content, chosen)
     if len(tex) > MAX_TEX:
         raise AppError(422, "too_long", "That is too much for one resume. Choose fewer sections.")
-    saved = await store.resumes.update(
+    return await _save(
+        store,
         user,
-        resume_id,
-        body.revision,
+        doc,
+        "fill",
         {
             "content": content.model_dump(mode="json"),
             "tex": tex,
@@ -179,9 +227,6 @@ async def fill(
             "flags": [flag.model_dump(mode="json") for flag in flags],
         },
     )
-    if not saved:
-        raise conflict()
-    return resume_out(saved)
 
 
 @router.post("/{resume_id}/compile", response_class=Response)
@@ -244,10 +289,8 @@ async def repair(
     changes: Doc = {"tex": fixed, "last_good_tex": fixed, "compile_status": "ok"}
     if fixed != doc["tex"]:
         changes["previous_tex"] = doc["tex"]
-    saved = await store.resumes.update(user, resume_id, body.revision, changes)
-    if not saved:
-        raise conflict()
-    return RepairOut(resume=resume_out(saved), fixed=True, attempts=attempts, errors=[])
+    resume = await _save(store, user, doc, "repair", changes)
+    return RepairOut(resume=resume, fixed=True, attempts=attempts, errors=[])
 
 
 @router.post("/{resume_id}/ask")
@@ -264,8 +307,7 @@ async def ask(
     """An answer and, if wanted, a proposed change. Nothing is saved here."""
     limit(request, user, "ai", AI_PER_MINUTE)
     doc = await _load_at(store, user, resume_id, body.revision)
-    sections = await store.sections.all(user, profile["_id"])
-    known = "\n".join(s["active"]["text"] for s in sections.values() if s["active"])
+    known = "\n".join((await store.sections.texts(user, profile["_id"])).values())
     earlier = [("Person" if turn.who == "you" else "You", turn.text) for turn in body.earlier]
     async with one_action(store, user):
         found = await ask_ai(provider, compiler, doc["tex"], body.message, earlier, known)
@@ -276,3 +318,47 @@ async def ask(
         flags=found.flags,
         pages=found.pages,
     )
+
+
+@router.get("/{resume_id}/review")
+async def last_review(resume_id: str, user: User, store: StoreDep) -> LastReview:
+    await _load(store, user, resume_id)
+    doc = await store.reviews.get(user, resume_id)
+    return LastReview(review=review_out(doc) if doc else None)
+
+
+@router.post("/{resume_id}/review")
+async def review(
+    resume_id: str,
+    body: ReviewIn,
+    request: Request,
+    user: User,
+    store: StoreDep,
+    provider: ProviderDep,
+    compiler: CompilerDep,
+    profile: ProfileDep,
+) -> ReviewOut:
+    """Three separate AI reviews and one of them together. Judges the finished PDF."""
+    limit(request, user, "ai", AI_PER_MINUTE)
+    limit(request, user, "review", REVIEWS_PER_MINUTE)
+    doc = await _load_at(store, user, resume_id, body.revision)
+    made = await compiler.compile(doc["tex"])
+    if made.pdf is None:
+        raise AppError(422, "latex_error", "Fix the error in your resume first, then try again.")
+    pages = await pdf_pages(made.pdf)
+    async with one_action(store, user):
+        result = await review_resume(
+            provider, pages, doc["tex"], profile["full_name"], body.role, body.level, body.job
+        )
+    saved = await store.reviews.put(
+        user,
+        resume_id,
+        {
+            "role": body.role,
+            "level": body.level,
+            "job": body.job,
+            "result": result.model_dump(mode="json"),
+            "resume_revision": doc["revision"],
+        },
+    )
+    return review_out(saved)

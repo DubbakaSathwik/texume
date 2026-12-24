@@ -4,18 +4,23 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AskAi, type Message } from "@/components/ask-ai";
-import { CodeEditor, type EditorHandle } from "@/components/code-editor";
+import { AutoSaveSwitch, SaveStatus } from "@/components/auto-save";
 import { Flags } from "@/components/flags";
 import { FullPreview } from "@/components/full-preview";
 import { Gate, LoadFailed, Loading } from "@/components/gate";
 import { ArrowLeft } from "@/components/icons";
+import { MarginsPanel } from "@/components/margins-panel";
 import { PdfView, printPdf } from "@/components/pdf-view";
+import { SectionsDialog } from "@/components/sections-dialog";
+import { SourceEditor, type SourceHandle } from "@/components/source-editor";
 import { Button, ButtonLink, iconButton, Problem, textLink, WaitingBar } from "@/components/ui";
 import { api, ApiError, type LatexError, type Me, type Pdf, type Resume } from "@/lib/api";
+import { useAutoSaveOn } from "@/lib/auto-save";
 import { readDraft } from "@/lib/drafts";
 import { explain, hasCode } from "@/lib/errors";
 import { hint } from "@/lib/latex-hints";
 import { useSession } from "@/lib/session";
+import { readMargins, writeMargins, type Margins, type Place } from "@/lib/tex-files";
 import { useAutosave } from "@/lib/use-autosave";
 import { useLoad } from "@/lib/use-load";
 
@@ -46,6 +51,8 @@ function Load({ me }: { me: Me }) {
 
 type Busy = "" | "compiling" | "repairing" | "undoing" | "downloading" | "printing" | "applying";
 
+type PlacedError = LatexError & { place: Place | null };
+
 const ROOMY = "(min-width: 1200px)";
 const watchRoom = (changed: () => void) => {
   const query = matchMedia(ROOMY);
@@ -55,7 +62,8 @@ const watchRoom = (changed: () => void) => {
 
 function Workspace({ first, me }: { first: Resume; me: Me }) {
   const { refresh } = useSession();
-  const editor = useRef<EditorHandle>(null);
+  const autoSave = useAutoSaveOn();
+  const editor = useRef<SourceHandle>(null);
   const draftKey = `resume:${first.id}`;
   // Text from last time that never reached the server
   const [unsaved] = useState(() => readDraft(draftKey, first.tex));
@@ -63,11 +71,13 @@ function Workspace({ first, me }: { first: Resume; me: Me }) {
   const [resume, setResume] = useState(first);
   const [busy, setBusy] = useState<Busy>("compiling");
   const [pdf, setPdf] = useState<(Pdf & { old: boolean }) | null>(null);
-  const [errors, setErrors] = useState<LatexError[] | null>(null);
+  const [errors, setErrors] = useState<PlacedError[] | null>(null);
   const [notice, setNotice] = useState("");
   const [failure, setFailure] = useState<unknown>(null);
   const [tab, setTab] = useState<"code" | "preview">("code");
   const [showFlags, setShowFlags] = useState(true);
+  const [margins, setMargins] = useState<Margins | null>(null); // while they are being set
+  const [sorting, setSorting] = useState<string | null>(null); // the text whose sections are open
   const [full, setFull] = useState(false);
   const [asking, setAsking] = useState(false); // the AI help panel is open
   const [thinking, setThinking] = useState(false);
@@ -104,7 +114,9 @@ function Workspace({ first, me }: { first: Resume; me: Me }) {
   const { flush, change } = autosave;
 
   const showErrors = useCallback((found: LatexError[]) => {
-    setErrors(found);
+    const place = (line: number | null) =>
+      line === null ? null : (editor.current?.locate(line) ?? null);
+    setErrors(found.map((error) => ({ ...error, place: place(error.line) })));
     editor.current?.markErrors(found.flatMap((e) => (e.line === null ? [] : [e.line])));
   }, []);
 
@@ -253,6 +265,31 @@ function Workspace({ first, me }: { first: Resume; me: Me }) {
       setNotice("Change applied. You can undo it below.");
     });
 
+  /** A change to the whole document that can be undone with one press */
+  const rewrite = (change: (tex: string) => string, done: string) =>
+    run("applying", async () => {
+      if (!(await flush())) return;
+      const { tex, revision } = latest.current;
+      const next = change(tex);
+      if (next !== tex) {
+        keep(await api.saveResume(first.id, next, revision, true));
+        editor.current?.replace(next);
+      }
+      setSorting(null);
+      setMargins(null);
+      if (await compile()) setNotice(done);
+    });
+
+  const openSections = () =>
+    run("applying", async () => {
+      if (await flush()) setSorting(latest.current.tex);
+    });
+
+  const openMargins = () =>
+    run("applying", async () => {
+      if (await flush()) setMargins(readMargins(latest.current.tex));
+    });
+
   /** The PDF of the text as it is now */
   const current = async () => {
     const upToDate =
@@ -296,12 +333,15 @@ function Workspace({ first, me }: { first: Resume; me: Me }) {
         : busy !== ""
           ? "Running"
           : autosave.state !== "saved"
-            ? "Saving"
+            ? autosave.state === "waiting" && !autoSave
+              ? "Not saved"
+              : "Saving"
             : { ok: "No errors", failed: "Has an error", never: "Changed, not run" }[
                 resume.compile_status
               ];
   const downloadText = busy === "downloading" ? "Preparing" : "Download PDF";
   const fillLink = `/ai-fill?id=${first.id}`;
+  const reviewLink = `/review?id=${first.id}`;
 
   return (
     <div className="flex h-dvh flex-col web:h-auto web:min-h-dvh wide:h-dvh">
@@ -325,6 +365,7 @@ function Workspace({ first, me }: { first: Resume; me: Me }) {
           <Button aria-expanded={asking} onClick={() => setAsking(!asking)}>
             AI help
           </Button>
+          <ButtonLink href={reviewLink}>ATS score</ButtonLink>
           <ButtonLink look="gold" href={fillLink}>
             AI fill
           </ButtonLink>
@@ -395,13 +436,16 @@ function Workspace({ first, me }: { first: Resume; me: Me }) {
             tab === "code" ? "flex" : "hidden"
           }`}
         >
-          <div className="flex flex-none bg-ink px-6 pt-6">
-            <span className="flex min-h-44 items-center rounded-t-[9px] bg-umber px-18 font-code text-[13px]">
-              main.tex
-            </span>
-            <span
-              className={`ml-auto self-center px-12 text-[14px] ${errors ? "font-semibold text-code-command" : "text-code-number"}`}
-            >
+          <SourceEditor
+            ref={editor}
+            initial={unsaved?.text ?? first.tex}
+            onChange={(text) => {
+              setNotice("");
+              autosave.change(text);
+            }}
+            onCompile={recompile}
+          >
+            <span className={errors ? "font-semibold text-code-command" : "text-code-number"}>
               {errors
                 ? `${errors.length} ${errors.length === 1 ? "error" : "errors"}`
                 : busy
@@ -410,18 +454,7 @@ function Workspace({ first, me }: { first: Resume; me: Me }) {
                     ? "No errors found"
                     : "Press Run to check for errors"}
             </span>
-          </div>
-          <div className="min-h-0 flex-1">
-            <CodeEditor
-              ref={editor}
-              initial={unsaved?.text ?? first.tex}
-              onChange={(text) => {
-                setNotice("");
-                autosave.change(text);
-              }}
-              onCompile={recompile}
-            />
-          </div>
+          </SourceEditor>
           {errors && (
             <Errors
               errors={errors}
@@ -447,15 +480,42 @@ function Workspace({ first, me }: { first: Resume; me: Me }) {
             tab === "preview" ? "flex" : "hidden"
           }`}
         >
-          <div className="flex w-full max-w-560 flex-none items-center gap-8">
-            <h2 className="mr-auto text-[15px] font-semibold">Preview</h2>
+          <div className="flex w-full max-w-560 flex-none flex-wrap items-center gap-8">
+            <h2 className="sr-only">Preview</h2>
+            <Button className="bg-paper" disabled={busy !== ""} onClick={() => void openSections()}>
+              Sections
+            </Button>
+            <Button
+              className="bg-paper"
+              aria-expanded={margins !== null}
+              disabled={busy !== ""}
+              onClick={() => (margins ? setMargins(null) : void openMargins())}
+            >
+              Margins
+            </Button>
             <Button className="bg-paper" disabled={!pdf} onClick={() => setFull(true)}>
               Full screen
             </Button>
             <Button className="bg-paper" disabled={busy !== ""} onClick={() => void print()}>
               {busy === "printing" ? "Preparing" : "Print"}
             </Button>
+            <ButtonLink className="bg-paper" href={`/history?id=${first.id}`}>
+              History
+            </ButtonLink>
+            <ButtonLink className="bg-paper web:hidden" href={reviewLink}>
+              ATS score
+            </ButtonLink>
           </div>
+          {margins && (
+            <MarginsPanel
+              now={readMargins(resume.tex)}
+              value={margins}
+              busy={busy !== ""}
+              onChange={setMargins}
+              onApply={() => void rewrite((tex) => writeMargins(tex, margins), "Margins changed.")}
+              onClose={() => setMargins(null)}
+            />
+          )}
           {showFlags && resume.flags.length > 0 && (
             <div className="w-full max-w-560">
               <Flags flags={resume.flags} title="Check these before you send it" />
@@ -469,7 +529,7 @@ function Workspace({ first, me }: { first: Resume; me: Me }) {
           )}
           <div className="relative w-full max-w-560 flex-none">
             {pdf ? (
-              <PdfView blob={pdf.blob} label="Resume preview" />
+              <PdfView blob={pdf.blob} label="Resume preview" margins={margins} />
             ) : (
               <div className="flex aspect-[210/297] w-full items-center justify-center bg-paper p-24 text-center text-[15px] text-muted shadow-sheet">
                 {errors
@@ -509,6 +569,15 @@ function Workspace({ first, me }: { first: Resume; me: Me }) {
           />
         )}
       </div>
+      {sorting !== null && (
+        <SectionsDialog
+          tex={sorting}
+          busy={busy !== ""}
+          fillLink={fillLink}
+          onApply={(next) => void rewrite(() => next, "Sections changed.")}
+          onClose={() => setSorting(null)}
+        />
+      )}
       {full && pdf && (
         <FullPreview
           blob={pdf.blob}
@@ -520,7 +589,13 @@ function Workspace({ first, me }: { first: Resume; me: Me }) {
       )}
 
       <footer className="flex min-h-40 flex-none flex-wrap items-center justify-between gap-x-24 gap-y-4 px-24 pt-10 text-[14px] text-muted web:px-20 web:pr-32 web:pb-10">
-        <span role="status">{notice || "Saved as you type"}</span>
+        <span className="flex flex-wrap items-center gap-x-14">
+          <AutoSaveSwitch />
+          <SaveStatus autosave={autosave} idle="All saved" />
+          <span role="status" className="font-semibold text-ink">
+            {notice}
+          </span>
+        </span>
         {resume.can_undo && (
           <button
             type="button"
@@ -528,7 +603,7 @@ function Workspace({ first, me }: { first: Resume; me: Me }) {
             onClick={() => void undo()}
             className="min-h-32 font-semibold text-ink underline decoration-mauve underline-offset-4"
           >
-            Undo last AI change
+            Undo last change
           </button>
         )}
         <span className="hidden web:inline">
@@ -560,7 +635,7 @@ function Errors({
   onExplain,
   onLastWorking,
 }: {
-  errors: LatexError[];
+  errors: PlacedError[];
   busy: Busy;
   left: number;
   hasWorking: boolean;
@@ -586,7 +661,9 @@ function Errors({
                 className="min-h-44 flex-none font-semibold text-code-command underline underline-offset-4"
                 onClick={() => onGo(error.line!)}
               >
-                Line {error.line}
+                {error.place
+                  ? `${error.place.file}, line ${error.place.line}`
+                  : `Line ${error.line}`}
               </button>
             )}
             <span className="min-w-0 py-6 wrap-anywhere">

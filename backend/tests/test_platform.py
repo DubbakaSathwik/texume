@@ -17,6 +17,7 @@ from app.main import create_app
 from app.models.content import Kind
 from app.repositories.base import connect
 from migrations import m0001_validators_and_indexes as first
+from migrations import m0002_more_sections as second
 from migrations.run import migrate
 
 APP = Path(__file__).parent.parent / "app"
@@ -60,7 +61,7 @@ def test_the_service_can_prepare_a_new_database_itself(ai):
                 assert client.get("/health").status_code == 200
         with MongoClient(MONGO) as mongo:
             assert "one_account_per_email" in mongo[name].users.index_information()
-            assert mongo[name].schema_migrations.count_documents({}) == 1
+            assert mongo[name].schema_migrations.count_documents({}) == 3
     finally:
         with MongoClient(MONGO) as mongo:
             mongo.drop_database(name)
@@ -169,14 +170,22 @@ def test_migrations_can_run_twice_and_dry_run_changes_nothing():
     finally:
         with MongoClient(MONGO) as client:
             client.drop_database(name)
-    assert planned == ran == ["m0001_validators_and_indexes"]
+    assert (
+        planned
+        == ran
+        == [
+            "m0001_validators_and_indexes",
+            "m0002_more_sections",
+            "m0003_reviews_and_history",
+        ]
+    )
     assert untouched == []
     assert again == []
     assert "one_section_per_kind" in indexes
 
 
 def test_section_kinds_match_the_database_rules():
-    assert first.KINDS == [kind.value for kind in Kind]
+    assert second.KINDS == [kind.value for kind in Kind]
 
 
 @pytest.mark.parametrize("name", list(first.VALIDATORS))

@@ -11,6 +11,7 @@ from app.services.compiler import Compiler
 
 AI_PER_MINUTE = 6
 COMPILES_PER_MINUTE = 20
+REVIEWS_PER_MINUTE = 2
 
 
 def _store(request: Request) -> Store:

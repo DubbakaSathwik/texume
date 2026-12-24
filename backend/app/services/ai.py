@@ -29,6 +29,7 @@ REMINDER = (  # said again after the text, because the last words count most
 
 LONGEST = 150  # seconds for one answer
 LONGEST_ANSWER = 12_000  # tokens
+REVIEW_TOKENS = 2_500  # thinking included
 
 
 class AIUnavailable(Exception):
@@ -41,6 +42,10 @@ class AIBadOutput(Exception):
 
 class Provider(Protocol):
     async def complete(self, system: str, user: str, image_url: str | None = None) -> str: ...
+
+    def reviewers(self) -> "dict[str, Provider]":
+        """Every service on its own, for separate opinions."""
+        ...
 
     async def close(self) -> None: ...
 
@@ -74,16 +79,20 @@ class Service:
             timeout=httpx.Timeout(45, connect=10),
         )
 
-    def _room(self, system: str, user: str) -> int:
+    def _room(self, system: str, user: str, answer: int | None) -> int:
         """How long the answer may be. A small limit counts it, used or not, so ask for less."""
         if self._budget is None:
             return LONGEST_ANSWER
         left = self._budget - (len(system) + len(user)) // 3 - 200
-        if left < len(user) // 3 + 500:  # an answer that repeats the text would be cut off
+        # An answer that repeats the text is as long as the text.
+        if left < (len(user) // 3 + 500 if answer is None else answer // 2):
             raise AIUnavailable("too long for its limit")
-        return min(left, len(user) // 2 + 2000)
+        return min(left, answer or len(user) // 2 + 2000)
 
-    async def complete(self, system: str, user: str, image_url: str | None = None) -> str:
+    async def complete(
+        self, system: str, user: str, image_url: str | None = None, answer: int | None = None
+    ) -> str:
+        """`answer` is how many tokens a short answer needs, for a service with a small limit."""
         if not self.ready:
             raise AIUnavailable(f"{self.name}: no key")
         content: Any = user
@@ -99,7 +108,7 @@ class Service:
                 {"role": "user", "content": content},
             ],
             "temperature": 0.1,
-            "max_tokens": self._room(system, user),
+            "max_tokens": self._room(system, user, answer),
             "stream": True,
             **self._options,
         }
@@ -145,6 +154,22 @@ class Service:
         return 200, text
 
 
+class _Alone:
+    """One service without a backup, so that two opinions never come from the same one."""
+
+    def __init__(self, service: Service) -> None:
+        self._service = service
+
+    async def complete(self, system: str, user: str, image_url: str | None = None) -> str:
+        return await self._service.complete(system, user, image_url, answer=REVIEW_TOKENS)
+
+    def reviewers(self) -> dict[str, Provider]:
+        return {}
+
+    async def close(self) -> None:
+        return None
+
+
 class Services:
     """Gemini reads pictures. Groq does the text and LaTeX. NVIDIA is the backup for both."""
 
@@ -176,6 +201,9 @@ class Services:
     async def close(self) -> None:
         for service in (self.gemini, self.groq, self.nvidia):
             await service.client.aclose()
+
+    def reviewers(self) -> dict[str, Provider]:
+        return {s.name: _Alone(s) for s in (self.gemini, self.groq, self.nvidia)}
 
     async def complete(self, system: str, user: str, image_url: str | None = None) -> str:
         first = self.gemini if image_url else self.groq

@@ -3,7 +3,7 @@
 import re
 import unicodedata
 
-from app.models.content import Flag, SectionContent
+from app.models.content import POINT_KINDS, Flag, Kind, SectionContent
 
 _MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
 _FULL_MONTHS = (
@@ -28,6 +28,11 @@ def _normal(word: str) -> str:
 def _words(text: str) -> list[str]:
     text = re.sub(r"(?<=\d),(?=\d)", "", unicodedata.normalize("NFKC", text))
     return _WORD.findall(text)
+
+
+def words(text: str) -> list[str]:
+    """The words of a text in one common form, for comparing."""
+    return [_normal(word) for word in _words(text)]
 
 
 def _source_words(text: str) -> set[str]:
@@ -81,7 +86,7 @@ def check_section(section: SectionContent, source: str) -> list[Flag]:
         for point in entry.points:
             look(point, every_word=False)
     for item in section.items:
-        look(item, every_word=True)
+        look(item, every_word=section.kind not in {Kind.objective, *POINT_KINDS})
     return flags
 
 

@@ -3,16 +3,19 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
+import { AutoSaveSwitch } from "@/components/auto-save";
 import { Flags } from "@/components/flags";
 import { Gate, Loading } from "@/components/gate";
 import { ChevronDown, Close } from "@/components/icons";
 import { Button, iconButton, Problem, Segmented, Tag, textLink, WaitingBar } from "@/components/ui";
 import { ago } from "@/lib/ago";
 import { api, type Kind, type Me, type Section } from "@/lib/api";
-import { clearDraft, readDraft, writeDraft } from "@/lib/drafts";
+import { readDraft } from "@/lib/drafts";
 import { explain, hasCode } from "@/lib/errors";
 import { useSession } from "@/lib/session";
+import { useAutoSaveOn } from "@/lib/auto-save";
 import { useAutosave } from "@/lib/use-autosave";
+import { fetchKept, useKept } from "@/lib/use-kept";
 import { useLoad } from "@/lib/use-load";
 import { TemplatesView } from "./templates";
 
@@ -63,9 +66,12 @@ function Drawer({ me }: { me: Me }) {
               Each section is saved as its own file.
             </p>
           </div>
-          <Link href="/templates" aria-label="Close my details" className={iconButton}>
-            <Close />
-          </Link>
+          <span className="flex items-center gap-8">
+            <AutoSaveSwitch />
+            <Link href="/templates" aria-label="Close my details" className={iconButton}>
+              <Close />
+            </Link>
+          </span>
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-24 pb-12 web:px-36">
@@ -152,11 +158,15 @@ function Row({
 }
 
 const PLACEHOLDER: Record<Kind, string> = {
+  objective: "The role you want and what you bring, in one or two sentences",
   projects: "### Weather Desk | Live demo | 2026\n- What it does",
   experience: "### Web intern | Campus Lab | Summer 2026\n- What you did",
   education: "### B.E. Computer Science | Your college | 2024 to 2028",
   tech_stack: "- Python\n- React",
+  achievements: "- First prize, City Hack, 2025",
   certificates: "- Python basics, Campus Lab",
+  activities: "- Coding club lead, 2025",
+  languages: "- English\n- Telugu",
   interests: "- Open source",
   hobbies: "- Sketching",
 };
@@ -175,6 +185,7 @@ function Details({
   section: Section;
   onChange: (section: Section) => void;
 }) {
+  const autoSave = useAutoSaveOn();
   const { kind, pending, active } = section;
   const [view, setView] = useState<"text" | "file">("text");
   const [which, setWhich] = useState<"old" | "new">("new");
@@ -368,8 +379,21 @@ function Details({
               {ENTRY_HINT.has(kind) ? "Title | Detail | Date, then points" : "One per line"}
             </span>
             <span role="status">
-              {active || autosave.state !== "saved" ? SAVE_TEXT[autosave.state] : ""}
+              {!autoSave && autosave.state === "waiting"
+                ? "Not saved online yet"
+                : active || autosave.state !== "saved"
+                  ? SAVE_TEXT[autosave.state]
+                  : ""}
             </span>
+            {!autoSave && autosave.state === "waiting" && (
+              <button
+                type="button"
+                className="font-semibold text-ink underline underline-offset-4"
+                onClick={() => void autosave.flush()}
+              >
+                Save now
+              </button>
+            )}
           </div>
         )
       )}
@@ -439,7 +463,20 @@ function SectionFile({ section, text }: { section: Section; text: string }) {
   );
 }
 
-const COUNT = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven"];
+const COUNT = [
+  "No",
+  "One",
+  "Two",
+  "Three",
+  "Four",
+  "Five",
+  "Six",
+  "Seven",
+  "Eight",
+  "Nine",
+  "Ten",
+  "Eleven",
+];
 
 function PastePanel({
   left,
@@ -452,7 +489,13 @@ function PastePanel({
 }) {
   const { refresh } = useSession();
   const [step, setStep] = useState<"paste" | "sorting" | "done">("paste");
-  const [text, setText] = useState(() => readDraft("paste", "")?.text ?? "");
+  const { text, set, show, clear } = useKept("paste", "");
+  const touched = useRef(text !== "");
+  useEffect(() => {
+    void fetchKept("paste").then((kept) => {
+      if (kept && !touched.current) show(kept); // pasted on another day or device
+    });
+  }, [show]);
   const [count, setCount] = useState(0);
   const [lost, setLost] = useState<string[]>([]);
   const [failure, setFailure] = useState("");
@@ -464,8 +507,7 @@ function PastePanel({
       const result = await api.sort(text);
       setCount(result.updated.length);
       setLost(result.not_placed);
-      setText("");
-      clearDraft("paste");
+      void clear();
       setStep("done");
       onSorted(result.updated);
     } catch (error) {
@@ -485,8 +527,8 @@ function PastePanel({
               value={text}
               maxLength={40000}
               onChange={(event) => {
-                setText(event.target.value);
-                writeDraft("paste", { text: event.target.value, revision: 0 });
+                touched.current = true;
+                set(event.target.value);
               }}
               placeholder="Projects, jobs, studies, skills. Any order, any style."
               className="h-72 w-full resize-none rounded-[10px] bg-muted px-14 py-11 text-[16px] leading-[1.5] font-normal text-ground placeholder:text-cream web:text-[15px]"

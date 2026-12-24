@@ -307,6 +307,9 @@ function LastResume({
             <button type="button" className={textLink} onClick={showAll}>
               {count === 1 ? "Manage" : `All ${count} resumes`}
             </button>
+            <Link className={textLink} href="/history">
+              History
+            </Link>
           </div>
         </div>
       </div>

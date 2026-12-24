@@ -249,7 +249,7 @@ def _headings(d: Design) -> str:
     if h.line == "above":
         code = rf"{line}\vspace{{4pt}}" + code
     capitals = r"\MakeUppercase" if h.capitals else ""
-    after = rf"[\vspace{{2pt}}{line}]" if h.line == "below" else ""
+    after = rf"[\vspace{{1pt}}{line}]" if h.line == "below" else ""
     return rf"""
 % Section headings
 \titleformat{{\section}}{{{code}}}{{}}{{0pt}}{{{capitals}}}{after}

@@ -64,8 +64,8 @@ What the values mean:
   say whether the contact details and the name are inside the sidebar.
 - section_order: from top to bottom, using only these names:
   {", ".join(kind.value for kind in Kind)}.
-  Skills and languages count as tech_stack, work history and internships as experience, courses as
-  certificates.
+  Skills count as tech_stack, work history and internships as experience, a summary or profile as
+  objective, courses as certificates, awards as achievements, volunteering as activities.
 - extras: up to 5 short notes on visible styling that the other values cannot say, such as rounded
   corners, dotted lines, letter spacing, or a mark before each heading. Use [] if there are none,
   which is common. Leave out underlined links, and anything the other values already say, such as
@@ -83,6 +83,7 @@ You get a working preamble and notes on the look that it does not show yet.
 Rules:
 - Apply each note with the smallest change. Skip a note that needs an icon, a picture, a chart or
   text that is not there.
+- Do not change the lines with \\titleformat and \\titlespacing. They are already right.
 - Keep every command, its arguments and every comment line that starts with "% Sections in". Every
   argument must still be printed.
 - Long text must still wrap, so never put a whole line in \\underline, \\mbox or \\fbox.
@@ -91,6 +92,9 @@ Rules:
   nothing else. Never write \\begin{{document}}.
 
 {DATA_RULE}"""
+
+
+HEADINGS = re.compile(r"^\\title(?:format|spacing).*$", re.M)
 
 
 def exact_colours(value: Any, known: set[str]) -> Any:
@@ -174,7 +178,8 @@ async def refine(provider: Provider, compiler: Compiler, preamble: str, seen: de
         )
     same_columns = design.in_sidebar(better) == design.in_sidebar(preamble)
     underlined = better.count(r"\underline") > preamble.count(r"\underline")  # cannot wrap
-    if len(better) > 60_000 or not same_columns or underlined:
+    headings = HEADINGS.findall(better) == HEADINGS.findall(preamble)
+    if len(better) > 60_000 or not same_columns or underlined or not headings:
         return preamble
     works = await _prints_everything(compiler, better, seen.section_order)
     return better if works else preamble

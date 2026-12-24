@@ -12,7 +12,6 @@ from app.services.ai import Provider, ask_json, one_action, user_data
 from app.services.markdown import is_structured, parse
 from app.services.sorting import SHAPE
 
-DEFAULT_KINDS = [Kind.projects, Kind.experience, Kind.education, Kind.tech_stack, Kind.certificates]
 DATED = (Kind.experience, Kind.education, Kind.projects)
 
 SYSTEM = f"""You turn loosely written resume notes into structured data.
@@ -25,6 +24,15 @@ Rules:
 - Use only what is written. Never add a number, date, skill, employer, school, link or result.
 - Leave a field as "" when it is not given.
 - Keep every fact, name, date and number exactly as written."""
+
+
+HINTS = {
+    Kind.objective: "The role you want and what you bring, in one or two sentences",
+    Kind.achievements: "Prize, rank or award, and the year",
+    Kind.certificates: "Certificate and issuer",
+    Kind.activities: "Club, volunteering or position, and the year",
+    Kind.languages: "For example, English, Hindi, Telugu",
+}
 
 
 class Question(BaseModel):
@@ -52,7 +60,7 @@ def header_of(profile: Doc) -> Header:
 def questions(sections: dict[Kind, Doc], chosen: list[Kind]) -> list[Question]:
     """Worked out from the saved text, so the same details always give the same questions."""
     asked: list[Question] = []
-    for kind in dict.fromkeys([*chosen, Kind.certificates]):
+    for kind in dict.fromkeys(chosen):
         doc = sections.get(kind)
         text = doc["active"]["text"] if doc and doc["active"] else ""
         if not text.strip():
@@ -61,8 +69,10 @@ def questions(sections: dict[Kind, Doc], chosen: list[Kind]) -> list[Question]:
                 Question(
                     id=f"section:{kind.value}",
                     section=kind,
-                    prompt=f"Any {title.lower()} to add?",
-                    hint="Certificate and issuer" if kind == Kind.certificates else title,
+                    prompt="What is your objective?"
+                    if kind == Kind.objective
+                    else f"Any {title.lower()} to add?",
+                    hint=HINTS.get(kind, title),
                 )
             )
         elif kind in DATED and is_structured(kind, text):

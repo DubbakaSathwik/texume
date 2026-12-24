@@ -43,6 +43,9 @@ export function sheetSections(tex: string): SheetSection[] {
   const sections: SheetSection[] = [];
   const body = tex.split("\\begin{document}")[1] ?? "";
   for (const line of body.split("\n")) {
+    // An objective is a plain paragraph: {text\par}
+    const paragraph = /^\{(.*)\\par\}$/.exec(line)?.[1];
+    if (paragraph) sections.at(-1)?.lines.push({ text: plain(paragraph) });
     const command = /^\\(section|entry|point|items)\*?\{/.exec(line)?.[1];
     if (!command) continue;
     const [first = "", detail = "", date = ""] = groups(line).map(plain);

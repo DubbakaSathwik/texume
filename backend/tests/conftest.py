@@ -35,6 +35,7 @@ class FakeAI:
     def __init__(self):
         self.replies = []
         self.calls = []
+        self.opinions = {}
 
     def will_say(self, *replies):
         self.replies = [json.dumps(r) if isinstance(r, dict) else r for r in replies]
@@ -48,8 +49,25 @@ class FakeAI:
             raise reply
         return reply
 
+    def reviewers(self):
+        return {name: Reviewer(self, name) for name in ("gemini", "groq", "nvidia")}
+
     async def close(self):
         pass
+
+
+class Reviewer:
+    """One service on its own. What each will say is set in `opinions`, by name."""
+
+    def __init__(self, ai, name):
+        self.ai, self.name = ai, name
+
+    async def complete(self, system, user, image_url=None):
+        self.ai.calls.append({"system": system, "user": user, "by": self.name})
+        reply = self.ai.opinions[self.name]
+        if isinstance(reply, BaseException):
+            raise reply
+        return json.dumps(reply)
 
 
 def make_settings(**changes):

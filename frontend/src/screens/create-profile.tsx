@@ -1,12 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
-import { Gate } from "@/components/gate";
+import { useMemo, useState, type FormEvent } from "react";
+import { SaveStatus } from "@/components/auto-save";
+import { Gate, Loading } from "@/components/gate";
 import { Button, Problem, textLink, Wordmark } from "@/components/ui";
 import { api, ApiError, type Me, type Profile } from "@/lib/api";
 import { explain } from "@/lib/errors";
 import { useSession } from "@/lib/session";
+import { fetchKept, useKeptForm } from "@/lib/use-kept";
+import { useLoad } from "@/lib/use-load";
 
 type Field = {
   name: keyof Profile;
@@ -55,37 +58,47 @@ export function checkProfile(profile: Profile): Partial<Record<keyof Profile, st
   return problems;
 }
 
-export const CreateProfile = () => <Gate>{(me) => <Form me={me} />}</Gate>;
+export const CreateProfile = () => <Gate>{(me) => <Load me={me} />}</Gate>;
 
-function Form({ me }: { me: Me }) {
+function Load({ me }: { me: Me }) {
+  const kept = useLoad(() => fetchKept("profile"));
+  return kept.data === null ? <Loading /> : <Form me={me} kept={kept.data} />;
+}
+
+function Form({ me, kept }: { me: Me; kept: string }) {
   const router = useRouter();
   const { refresh } = useSession();
   const editing = me.profile !== null;
-  const [profile, setProfile] = useState<Profile>(
-    me.profile ?? {
-      profile_name: "",
-      target_role: "",
-      full_name: "",
-      email: me.email,
-      portfolio_url: "",
-      github_url: "",
-    },
+  const start = useMemo<Profile>(
+    () =>
+      me.profile ?? {
+        profile_name: "",
+        target_role: "",
+        full_name: "",
+        email: me.email,
+        portfolio_url: "",
+        github_url: "",
+      },
+    [me],
   );
+  const form = useKeptForm("profile", kept, start);
+  const profile = form.value;
   const [problems, setProblems] = useState<Partial<Record<string, string>>>({});
   const [failure, setFailure] = useState("");
   const [saving, setSaving] = useState(false);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const form = event.currentTarget;
+    const page = event.currentTarget;
     const found = checkProfile(profile);
     setProblems(found);
     setFailure("");
     const first = FIELDS.find((field) => found[field.name]);
-    if (first) return (form.elements.namedItem(first.name) as HTMLInputElement).focus();
+    if (first) return (page.elements.namedItem(first.name) as HTMLInputElement).focus();
     setSaving(true);
     try {
       await api.saveProfile(profile);
+      await form.clear();
       await refresh();
       router.push("/templates");
     } catch (error) {
@@ -135,7 +148,7 @@ function Form({ me }: { me: Me }) {
                   aria-invalid={Boolean(problems[field.name])}
                   aria-describedby={problems[field.name] ? `${field.name}-problem` : undefined}
                   onChange={(event) => {
-                    setProfile({ ...profile, [field.name]: event.target.value });
+                    form.update({ [field.name]: event.target.value });
                     setProblems({ ...problems, [field.name]: undefined });
                   }}
                   className={`field h-46 w-full border-b-2 bg-transparent text-[18px] font-medium text-ink ${
@@ -151,6 +164,10 @@ function Form({ me }: { me: Me }) {
             ))}
           </div>
           {failure && <Problem>{failure}</Problem>}
+          <SaveStatus
+            autosave={form.autosave}
+            idle={form.found ? "We kept what you typed last time." : ""}
+          />
           <div className="mt-auto flex flex-wrap items-center gap-x-20 gap-y-8 web:mt-0">
             <Button
               type="submit"
@@ -161,7 +178,14 @@ function Form({ me }: { me: Me }) {
               {saving ? "Saving" : editing ? "Save profile" : "Create profile"}
             </Button>
             {editing ? (
-              <button type="button" className={textLink} onClick={() => router.push("/templates")}>
+              <button
+                type="button"
+                className={textLink}
+                onClick={() => {
+                  void form.clear();
+                  router.push("/templates");
+                }}
+              >
                 Cancel
               </button>
             ) : (

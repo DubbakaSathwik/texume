@@ -3,6 +3,8 @@ from fastapi import APIRouter, Request, Response
 from app.api.deps import AI_PER_MINUTE, ProfileDep, ProviderDep, StoreDep
 from app.api.schemas import (
     ApproveIn,
+    DraftOut,
+    LevelIn,
     RestoreIn,
     RevisionIn,
     SectionEditIn,
@@ -12,10 +14,12 @@ from app.api.schemas import (
     section_out,
 )
 from app.core.auth import CurrentUser, User, limit
-from app.core.errors import conflict, not_found
+from app.core.errors import AppError, conflict, not_found
 from app.models.content import TITLES, Kind
 from app.repositories import Store
 from app.repositories.base import Doc
+from app.services.advising import draft_objective
+from app.services.ai import one_action
 from app.services.sorting import sort_history
 
 router = APIRouter(prefix="/sections")
@@ -49,6 +53,26 @@ async def sort(
     limit(request, user, "ai", AI_PER_MINUTE)
     saved, lost = await sort_history(store, provider, user, profile["_id"], body.text)
     return SortOut(updated=[section_out(k, saved[k]) for k in Kind if k in saved], not_placed=lost)
+
+
+@router.post("/objective/draft")
+async def draft(
+    body: LevelIn,
+    request: Request,
+    user: User,
+    store: StoreDep,
+    provider: ProviderDep,
+    profile: ProfileDep,
+) -> DraftOut:
+    """An objective written from the other sections. Saves nothing."""
+    limit(request, user, "ai", AI_PER_MINUTE)
+    texts = await store.sections.texts(user, profile["_id"])
+    texts.pop(Kind.objective, None)
+    if not texts:
+        raise AppError(422, "nothing_to_use", "Add your details first, so AI has facts to use.")
+    async with one_action(store, user):
+        text, flags = await draft_objective(provider, profile["target_role"], body.level, texts)
+    return DraftOut(text=text, flags=flags)
 
 
 @router.put("/{kind}")

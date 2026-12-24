@@ -29,7 +29,8 @@ def to_markdown(section: SectionContent) -> str:
             lines.append(f"Link: {entry.link}")
         lines += [f"- {point}" for point in entry.points if point]
         blocks.append("\n".join(lines))
-    items = [f"- {item}" for item in section.items if item]
+    mark = "" if section.kind == Kind.objective else "- "
+    items = [f"{mark}{item}" for item in section.items if item]
     if items:
         blocks.append("\n".join(items))
     return "\n\n".join(blocks)
@@ -81,6 +82,8 @@ def _plain_entry(text: str) -> Entry:
 
 def is_structured(kind: Kind, text: str) -> bool:
     """True when the text already has the shape above, so AI is not needed to read it."""
+    if kind == Kind.objective:
+        return True
     if kind not in ENTRY_KINDS:
         lines = [line for line in text.split("\n") if line.strip()]
         return all(len(line) <= 200 for line in lines)

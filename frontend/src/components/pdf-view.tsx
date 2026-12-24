@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import type { Margins } from "@/lib/tex-files";
 import { Problem } from "./ui";
 
 const loadPdfJs = async () => {
@@ -57,11 +58,14 @@ export function PdfView({
   label,
   scale = 2,
   numbered = false,
+  margins = null,
 }: {
   blob: Blob;
   label: string;
   scale?: number;
   numbered?: boolean;
+  /** Drawn as dashed lines over each page */
+  margins?: Margins | null;
 }) {
   const holder = useRef<HTMLDivElement>(null);
   const [text, setText] = useState("");
@@ -74,12 +78,17 @@ export function PdfView({
         if (!current) return;
         const shown = pages.map((canvas, i) => {
           canvas.className = "block w-full bg-white shadow-sheet";
-          if (!numbered) return canvas;
+          const sheet = document.createElement("div");
+          sheet.className = "relative";
+          const guide = document.createElement("div");
+          guide.className = "margin-guide";
+          sheet.append(canvas, guide);
+          if (!numbered) return sheet;
           const page = document.createElement("div");
           const number = document.createElement("p");
           number.className = "pt-8 text-center text-[13px] text-muted";
           number.textContent = `Page ${i + 1} of ${pages.length}`;
-          page.append(canvas, number);
+          page.append(sheet, number);
           return page;
         });
         holder.current?.replaceChildren(...shown); // all at once, so nothing flickers
@@ -95,7 +104,23 @@ export function PdfView({
 
   return (
     <figure aria-label={label} className="w-full">
-      <div ref={holder} aria-hidden className="flex flex-col gap-22" />
+      <div
+        ref={holder}
+        aria-hidden
+        className={`flex flex-col gap-22 ${margins ? "show-margins" : ""}`}
+        style={
+          margins
+            ? ({
+                "--guide": [
+                  `${(margins.top / 297) * 100}%`,
+                  `${(margins.right / 210) * 100}%`,
+                  `${(margins.bottom / 297) * 100}%`,
+                  `${(margins.left / 210) * 100}%`,
+                ].join(" "),
+              } as CSSProperties)
+            : undefined
+        }
+      />
       <p className="sr-only">{text}</p>
       {failed && <Problem>The preview could not be drawn. You can still download the PDF.</Problem>}
     </figure>
