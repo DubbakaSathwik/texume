@@ -65,5 +65,7 @@
 | D-44 | For import, the AI describes the design as values, and our code writes the LaTeX | Small models often wrote LaTeX that did not compile. Now every design does. Groq may then refine the result, which is kept only if it compiles and still prints every word |
 | D-45 | A PDF is sent as a picture together with its exact fonts, sizes, colours and places. Colours are corrected to the ones in the file | The picture shows the design, and the file has the exact values. Replaces D-41 |
 | D-46 | Imported templates may have a sidebar and a full-width band | Owner's example has both. The ready-made templates keep one column, because some ATS software mixes up two |
+| D-47 | AI help offers small, exact changes that the person approves | Nothing changes unseen, the rest of the document stays as it was, and short answers fit Groq's limit |
+| D-48 | Print draws the pages as 300 dpi pictures and uses the browser's print window | Works without a PDF viewer inside the page, so the content policy stays strict |
 
 Superseded: D-41 by D-45. D-02 by D-43. D-31 now uses one deploy hook. Separate Render services. Firebase, Clerk, Vite and Google Cloud Run from the first plan.

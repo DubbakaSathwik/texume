@@ -41,6 +41,21 @@ function answer(system, user) {
     const tex = between(user, "Document:\n<user_data>\n", "\n</user_data>");
     return `\`\`\`latex\n${tex.replaceAll("\\badcommand", "")}\n\`\`\``;
   }
+  if (system.startsWith("You help")) {
+    const tex = between(user, "The document:\n<user_data>\n", "\n</user_data>");
+    const change = (reply, old, next) =>
+      `REPLY: ${reply}\n<<<<<<< FIND\n${old}\n=======\n${next}\n>>>>>>> REPLACE`;
+    if (tex.includes("\\badcommand"))
+      return change("That command does not exist, so I removed it.", "\\badcommand", "");
+    const name = /\\resumeheader\{([^}]*)\}/.exec(tex)[1];
+    if (user.endsWith("Add a prize"))
+      return change(
+        "I added a prize.",
+        "\\end{document}",
+        "\\section{Prizes}\n\\point{Won first prize at HackTown 2025}\n\\end{document}",
+      );
+    return `REPLY: ${name}, your resume is clear. Add one result to each project.`;
+  }
   // Describing a picture: a design with a band and a sidebar.
   return JSON.stringify({
     font: "helvetica",

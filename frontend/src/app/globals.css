@@ -301,3 +301,29 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* On paper: only the resume's pages, edge to edge, as printPdf() drew them. */
+@page {
+  size: A4;
+  margin: 0;
+}
+#print-pages {
+  display: none;
+}
+@media print {
+  body:has(> #print-pages) > :not(#print-pages) {
+    display: none !important;
+  }
+  #print-pages {
+    display: block;
+  }
+  #print-pages canvas {
+    display: block;
+    width: 210mm;
+    height: 296.9mm; /* a hair short, so rounding never adds an empty page */
+    break-inside: avoid;
+  }
+  #print-pages canvas:not(:last-child) {
+    break-after: page;
+  }
+}

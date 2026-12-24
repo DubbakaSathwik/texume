@@ -155,7 +155,7 @@ for (const [choice, kept, lost] of [
     await compiled(other);
     await code(other).click();
     await other.keyboard.type("% from the other tab");
-    await expect(other.getByText("Changed, not compiled")).toBeVisible();
+    await expect(other.getByText("Changed, not run")).toBeVisible();
     await code(page).click();
     await page.keyboard.type("% mine");
     await expect(problem(page)).toContainText("changed in another tab or device");

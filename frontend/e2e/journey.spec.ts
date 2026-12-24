@@ -152,10 +152,7 @@ test("a broken document shows its line, and AI fixes it", async ({ page }) => {
   await page.keyboard.press("Home");
   await page.keyboard.type("\\badcommand");
   await page.keyboard.press("Enter");
-  await page
-    .getByRole("button", { name: "Compile", exact: true })
-    .filter({ visible: true })
-    .click();
+  await page.getByRole("button", { name: "Run", exact: true }).filter({ visible: true }).click();
   await expect(problem(page)).toHaveText("One error stops the PDF");
   await expect(page.getByText("Has an error")).toBeVisible();
   await shot(page, "editor-error");
@@ -169,6 +166,93 @@ test("a broken document shows its line, and AI fixes it", async ({ page }) => {
   await expect(page.getByText("Error fixed. Your words are unchanged.")).toBeVisible();
   await expect(code).not.toContainText("badcommand");
   await expect(page.getByText("This is your last working version.")).toHaveCount(0);
+});
+
+test("AI help answers, and changes the resume only when told to", async ({ page }) => {
+  await signUp(page);
+  await openEditor(page);
+  await compiled(page);
+  const code = page.getByRole("textbox", { name: "LaTeX code" });
+  await page.getByRole("button", { name: "AI help" }).filter({ visible: true }).click();
+  const box = page.getByLabel("Ask AI for help or a change");
+  if (!isPhone(page)) await expect(box).toBeFocused();
+  await page.getByRole("button", { name: "What can I improve?" }).click();
+  await expect(page.getByText("your resume is clear")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Apply" })).toHaveCount(0);
+
+  await box.fill("Add a prize");
+  await box.press("Enter");
+  await expect(page.getByText("Not found in your text: HackTown, 2025")).toBeVisible();
+  await shot(page, "editor-ask");
+  await noSidewaysScroll(page);
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(page.getByText("Applied", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /^Close/ }).click();
+  const preview = page.getByRole("figure", { name: "Resume preview" });
+  await expect(preview).toContainText("HackTown");
+  await page.getByRole("button", { name: "Undo last AI change" }).click();
+  await expect(preview).not.toContainText("HackTown");
+  if (isPhone(page)) await page.getByRole("button", { name: "code", exact: true }).click();
+  await expect(code).not.toContainText("HackTown");
+});
+
+test("AI help explains an error, and an old suggestion is not applied", async ({ page }) => {
+  await signUp(page);
+  await openEditor(page);
+  await compiled(page);
+  const code = page.getByRole("textbox", { name: "LaTeX code" });
+  await code.click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Home");
+  await page.keyboard.type("\\badcommand");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await expect(page.getByText("A command here is misspelt or does not exist.")).toBeVisible();
+  await page.getByRole("button", { name: "Explain it" }).click();
+  await expect(page.getByText("That command does not exist, so I removed it.")).toBeVisible();
+  await page.getByRole("button", { name: /^Close/ }).click();
+  await code.click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type("% mine");
+  await page.getByRole("button", { name: "AI help" }).filter({ visible: true }).click();
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(page.getByText("The code changed after this suggestion.")).toBeVisible();
+  await expect(code).toContainText("% mine");
+});
+
+test("the print layout fills the screen, zooms and prints only the pages", async ({ page }) => {
+  await signUp(page);
+  await openEditor(page);
+  await compiled(page);
+  if (isPhone(page)) await page.getByRole("button", { name: "preview", exact: true }).click();
+  await page.getByRole("button", { name: "Full screen" }).click();
+  const full = page.getByRole("dialog", { name: "Full-screen preview" });
+  await expect(full.getByText("Page 1 of 1")).toBeVisible();
+  await shot(page, "editor-full");
+  await noSidewaysScroll(page);
+  const sheet = full.locator("canvas");
+  const before = (await sheet.boundingBox())!.width;
+  await full.getByRole("button", { name: "Zoom in" }).click();
+  await expect(full.getByText("125%")).toBeVisible();
+  expect((await sheet.boundingBox())!.width).toBeCloseTo(before * 1.25, 0);
+
+  await page.evaluate(() => {
+    window.print = () => document.documentElement.setAttribute("data-printed", "yes");
+  });
+  await full.getByRole("button", { name: "Print" }).click();
+  await expect(page.locator("html[data-printed]")).toHaveCount(1);
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator("#print-pages canvas")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Preview" })).toBeHidden();
+  await expect(full).toBeHidden();
+  const paper = (await page.pdf({ preferCSSPageSize: true })).toString("latin1");
+  expect(paper.match(/\/Type \/Page\b/g)).toHaveLength(1);
+  await page.emulateMedia({ media: null });
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await expect(page.locator("#print-pages")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(full).toHaveCount(0);
 });
 
 test("adding, comparing and removing a template", async ({ page }) => {

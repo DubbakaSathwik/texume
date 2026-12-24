@@ -117,7 +117,7 @@ export async function openEditor(page: Page, template = "Classic") {
 export const problem = (page: Page) => page.locator("[role=alert]:not(#__next-route-announcer__)");
 
 export const compiled = (page: Page) =>
-  expect(page.getByRole("status").filter({ hasText: /^Compiled$/ })).toBeVisible({
+  expect(page.getByRole("status").filter({ hasText: /^No errors$/ })).toBeVisible({
     timeout: 20_000,
   });
 

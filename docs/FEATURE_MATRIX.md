@@ -19,6 +19,8 @@ All features are for signed-in users unless noted. Data access is "owner only" t
 | F-13 | Fill the template | 008 | AI fill | `/fill` | resumes | Facts trace to source; later section edits do not change it |
 | F-14 | Code editor and preview | 009 | Editor | `PUT /resumes/{id}`, `/compile` | resumes | Edit, compile, error line shown |
 | F-15 | Automatic error repair | 010 | Editor | `/repair` | resumes | At most 3 attempts; words unchanged; last good version kept |
+| F-14a | AI help and changes | owner | Editor | `/ask` | resumes | Every change shown first, compiles, can be undone |
+| F-14b | Full screen and print layout | owner | Editor | `/compile` | none stored | Whole pages, zoom, prints only the pages |
 | F-16 | Download PDF | 011 | Editor | `/compile` | none stored | File opens; text can be selected |
 | F-17 | Mobile layout | 014 | All | none | none | Playwright at 390 px; no sideways scroll at 360 px |
 | F-18 | Error and empty states | 015 | All | all | none | Offline, sleeping server, AI busy, not found |

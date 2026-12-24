@@ -54,8 +54,8 @@ export const client: Api = {
   createResume: (template) =>
     json<Resume>("/resumes", { method: "POST", json: { template_id: template } }),
   resume: (resume) => json<Resume>(`/resumes/${id(resume)}`),
-  saveResume: (resume, tex, revision) =>
-    json(`/resumes/${id(resume)}`, { method: "PUT", json: { tex, revision } }),
+  saveResume: (resume, tex, revision, fromAi = false) =>
+    json(`/resumes/${id(resume)}`, { method: "PUT", json: { tex, revision, from_ai: fromAi } }),
   deleteResume: async (resume) => {
     await request(`/resumes/${id(resume)}`, { method: "DELETE" });
   },
@@ -73,6 +73,12 @@ export const client: Api = {
     json<Repair>(`/resumes/${id(resume)}/repair`, {
       method: "POST",
       json: { revision },
+      wait: AI_WAIT,
+    }),
+  ask: (resume, message, earlier, revision) =>
+    json(`/resumes/${id(resume)}/ask`, {
+      method: "POST",
+      json: { message, earlier, revision },
       wait: AI_WAIT,
     }),
   checkFill: async (resume, sections) =>
