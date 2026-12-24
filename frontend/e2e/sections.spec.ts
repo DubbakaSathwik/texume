@@ -100,8 +100,9 @@ test("choosing and ordering sections, with help from AI", async ({ page }) => {
   await page.getByRole("link", { name: "Open in editor" }).click();
   await compiled(page);
   await toPreview(page);
-  const paper = (await page.getByRole("figure", { name: "Resume preview" }).textContent())!;
-  expect(paper.indexOf("Objective")).toBeLessThan(paper.indexOf("Projects"));
+  const preview = page.getByRole("figure", { name: "Resume preview" });
+  await expect(preview).toContainText(/Objective.*Projects/s); // its words come after the picture
+  const paper = (await preview.textContent())!;
   expect(paper).not.toContain("Experience");
 });
 
@@ -168,9 +169,8 @@ test("sections move and margins change without touching the text", async ({ page
   await page.getByRole("checkbox", { name: "Tech stack" }).uncheck();
   await page.getByRole("button", { name: "Apply" }).click();
   await expect(page.getByText("Sections changed.")).toBeVisible();
+  await expect(preview).toContainText(/Experience.*Weather Desk/s);
   await expect(preview).not.toContainText("Tech stack");
-  const paper = (await preview.textContent())!;
-  expect(paper.indexOf("Experience")).toBeLessThan(paper.indexOf("Weather Desk"));
 
   await page.getByRole("button", { name: "Margins" }).click();
   const top = page.getByLabel("top");

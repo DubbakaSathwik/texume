@@ -11,6 +11,8 @@
 
 **Found and fixed on the way:** some advice told people to add skills they may not have. It now says "if you have used it", and the screen says to add only what is true.
 
+One Phase 6 phone test failed once on GitHub: it read the preview before its words were drawn. The app was right and the test was not. It now waits, as does a similar test, and both passed in repeated runs.
+
 GitHub's security check flagged a needless text pattern in the history code, which was removed. This came after the browser run above; the history, review and platform tests were run again on this computer, and GitHub runs everything on the final code.
 
 **Not tested:** Safari, Firefox, real phones, screen readers, the migrations on the live Atlas database, and waiting 30 real days (the removal date and MongoDB's rule for it were checked).
