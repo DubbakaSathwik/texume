@@ -34,7 +34,7 @@ class FakeAI:
         self.replies = [json.dumps(r) if isinstance(r, dict) else r for r in replies]
         self.calls = []
 
-    async def complete(self, system, user, image_url=None):
+    async def complete(self, system, user, image_url=None, *, think=True):
         self.calls.append({"system": system, "user": user, "image_url": image_url})
         assert self.replies, "AI was called more often than the test expected"
         reply = self.replies.pop(0)

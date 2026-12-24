@@ -1,4 +1,7 @@
-"""Turns an uploaded image or PDF into one small, clean JPEG.
+"""Turns an uploaded file into what the AI needs to see its look.
+
+A PDF with real text becomes a written description of its first page, which is exact and does not
+need an AI that can see. An image, or a scanned PDF, becomes one small, clean JPEG.
 
 Runs as its own short process with an empty environment and strict limits, because image and PDF
 files from strangers can be built to crash or exhaust the program that opens them.
@@ -11,16 +14,27 @@ import io
 import resource
 import sys
 import warnings
+from dataclasses import dataclass
 
 from app.core.errors import AppError
+from app.services import layout
 
 MAX_SIDE = 1600
+LAYOUT = b"layout\n"
 SECONDS = 30
 TYPES = {
     b"%PDF-": "pdf",
     b"\x89PNG\r\n\x1a\n": "png",
     b"\xff\xd8\xff": "jpg",
 }
+
+
+@dataclass(frozen=True)
+class Look:
+    """Either a written description or a picture."""
+
+    layout: str = ""
+    image_url: str | None = None
 
 
 def file_type(data: bytes) -> str | None:
@@ -37,6 +51,9 @@ def _convert(data: bytes) -> bytes:
         import pypdfium2
 
         page = pypdfium2.PdfDocument(data)[0]
+        described = layout.describe(page)
+        if described:
+            return LAYOUT + described.encode()
         longest = max(page.get_size())
         image = page.render(scale=min(MAX_SIDE / longest, 4)).to_pil()
     else:
@@ -51,7 +68,7 @@ def _convert(data: bytes) -> bytes:
     return out.getvalue()
 
 
-async def to_data_url(data: bytes) -> str:
+async def read_look(data: bytes) -> Look:
     unreadable = AppError(
         422, "file_unreadable", "We could not read that file. Try another PNG, JPG or PDF."
     )
@@ -77,7 +94,9 @@ async def to_data_url(data: bytes) -> str:
             await process.wait()
     if process.returncode != 0 or not output:
         raise unreadable
-    return "data:image/jpeg;base64," + base64.b64encode(output).decode()
+    if output.startswith(LAYOUT):
+        return Look(layout=output.removeprefix(LAYOUT).decode())
+    return Look(image_url="data:image/jpeg;base64," + base64.b64encode(output).decode())
 
 
 if __name__ == "__main__":

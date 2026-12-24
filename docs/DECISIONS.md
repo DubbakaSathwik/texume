@@ -59,5 +59,7 @@
 | D-38 | One Render service instead of three | Owner: "Combine into one". One address, half the free hours. Accepted: the first page is slow after sleeping, and one less wall around the keys (`SECURITY.md`) |
 | D-39 | The compiler stays its own program, with its own user and no keys | Keeps most of the protection that separate services gave |
 | D-40 | LaTeX may use 250 MB instead of 400 MB, at low priority | It shares 512 MB and 0.1 CPU with the API |
+| D-41 | A PDF with real text is imported from its layout (fonts, sizes, colours, places), not as a picture | Exact, about 10 seconds, and it does not depend on NVIDIA's picture service, which refused every picture on 24 Dec 2026. Images and scans still need it |
+| D-42 | AI answers are streamed, and import runs without the model's "thinking" | With thinking, one import took more than 2 minutes and timed out |
 
 Superseded: D-31 now uses one deploy hook. Separate Render services. Firebase, Clerk, Vite and Google Cloud Run from the first plan.

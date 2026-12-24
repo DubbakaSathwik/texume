@@ -1,5 +1,15 @@
 # Test report
 
+## Template import and first real-AI tests, 24 Dec 2026
+| Suite | Result |
+|---|---|
+| Real NVIDIA AI: 5 histories sorted | 5 passed. Nothing invented, and a hidden instruction was not followed |
+| Real NVIDIA AI: 5 resume PDFs rebuilt as templates | 5 passed, and compared by eye. A full-width band becomes a band between the margins |
+| The owner's sample PDF | Rebuilt in about 10 seconds |
+| Backend / browser | 224 / 56 passed |
+
+**Not working:** import from images and scanned PDFs. NVIDIA answered every picture with "content safety screening is temporarily unavailable". The app now says that the AI cannot read pictures. **Not tested with real AI:** repair.
+
 ## One service instead of three, 23 Dec 2026
 The browser tests now run against the real combined image, as Render would run it. NVIDIA is still replaced by prepared answers.
 
@@ -106,7 +116,7 @@ This imitates Render. It is not Render: waking a sleeping service there adds tim
 5. Pillow 12 had known vulnerabilities.
 
 ## Not tested
-- **Real AI, for all four jobs.** No key was available. The product goals that depend on it are unproven: 5 histories sorted with nothing invented, and 3 of 5 pictures becoming usable templates.
+- **Real AI** was not tested in Phase 4. See the section at the top for later results.
 - MongoDB Atlas and Render
 - Many users at once
 

@@ -54,10 +54,10 @@ createServer(async (request, response) => {
     typeof m.content === "string" ? m.content : m.content[0].text,
   );
   await new Promise((done) => setTimeout(done, 600)); // long enough to see the waiting state
-  response.setHeader("Content-Type", "application/json");
+  response.setHeader("Content-Type", "text/event-stream");
   response.end(
-    JSON.stringify({
-      choices: [{ finish_reason: "stop", message: { content: answer(system, user) } }],
-    }),
+    `data: ${JSON.stringify({
+      choices: [{ finish_reason: "stop", delta: { content: answer(system, user) } }],
+    })}\n\ndata: [DONE]\n\n`,
   );
 }).listen(PORT, "127.0.0.1");

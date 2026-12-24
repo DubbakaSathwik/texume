@@ -2,13 +2,15 @@
 
 import io
 
+import httpx
 import pytest
-from conftest import error
+from conftest import error, make_settings
 from pdf import pdf_words
 from PIL import Image
 
 from app.services import render
 from app.services.ai import AIUnavailable
+from app.services.importing import dropped_text
 from app.services.repair import visible_words
 
 
@@ -240,6 +242,49 @@ def test_import_makes_a_usable_template(asha, ai, kind):
     asha.ok("delete", f"/templates/{template['id']}")
     text = pdf_words(asha.ok("post", f"/resumes/{resume['id']}/compile").content)
     assert text.index("Education") < text.index("Projects")
+
+
+def text_pdf():
+    """A PDF with real text, made by the compiler from a built-in template."""
+    look = render.BUILT_IN["classic"]
+    tex = render.render(look.preamble, render.SAMPLE)
+    settings = make_settings()
+    answer = httpx.post(
+        f"{settings.compiler_url}/compile",
+        json={"tex": tex},
+        headers={"X-Compiler-Secret": settings.compiler_shared_secret.get_secret_value()},
+        timeout=60,
+    )
+    return answer.content
+
+
+def test_a_pdf_with_text_is_described_instead_of_shown(asha, ai):
+    ai.will_say(block(GOOD) + EXTRA)
+    assert send_picture(asha, text_pdf()).status_code == 201
+    call = ai.calls[0]
+    assert call["image_url"] is None
+    assert "Page 595 x 842 pt" in call["user"]
+    assert "Margins: left 18 mm" in call["user"]
+    assert "Bold 12.0pt #000000] Projects" in call["user"]
+
+
+def test_a_template_must_print_every_text(asha, ai):
+    for look in render.BUILT_IN.values():
+        assert dropped_text(look.preamble) is None
+    silent = GOOD.replace("#2", "#1")
+    assert "#2" in (dropped_text(silent) or "")
+    ai.will_say(block(silent) + EXTRA, block(GOOD) + EXTRA)
+    assert send_picture(asha, picture()).status_code == 201
+    assert "never prints #2" in ai.calls[1]["user"]
+
+
+def test_import_says_when_the_ai_cannot_see(asha, ai):
+    ai.will_say(AIUnavailable("http 503"))
+    response = send_picture(asha, picture())
+    assert response.status_code == 503
+    assert error(response)["code"] == "ai_cannot_see"
+    ai.will_say(AIUnavailable("http 503"))
+    assert error(send_picture(asha, text_pdf()))["code"] == "ai_busy"
 
 
 def test_import_retries_with_the_error_then_offers_the_closest(asha, ai):
