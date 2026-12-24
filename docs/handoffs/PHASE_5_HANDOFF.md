@@ -23,6 +23,7 @@ See the Phase 5 table in `docs/TEST_REPORT.md`.
 ## E. Security review
 - `/resumes/{id}/ask` needs sign-in, works only on the person's own resume, counts one daily AI action and shares the per-minute AI limit. It saves nothing.
 - The document, the errors and the earlier conversation are marked as data in the prompt. A change must match one exact place, and the result must compile in the same locked-down compiler.
+- GitHub's code scan found a pattern in the fact check that crafted text could make very slow. Fixed, with a test.
 - The conversation is kept only in the open page, not in the database or logs.
 - The resume text goes to Groq or NVIDIA, as repair already did. No new service receives it.
 - No new packages, keys or database fields.

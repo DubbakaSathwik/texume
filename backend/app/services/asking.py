@@ -98,10 +98,10 @@ def apply(tex: str, changes: list[Change]) -> tuple[str, list[Change]]:
 
 def words_of(tex: str) -> str:
     """What a reader would see, without commands, sizes, colours and addresses."""
-    text = re.sub(r"(?<!\\)%.*", " ", tex)
+    text = re.sub(r"(?<!\\)%[^\n]*", " ", tex)
     text = re.sub(
         r"\\(?:[vh]space\*?|setlength|addtolength|fontsize|color|colorlet|definecolor|href|"
-        r"begin|end|rule|usepackage)(?:\[[^\]]*\])?(?:\{[^{}]*\})",
+        r"begin|end|rule|usepackage)(?:\[[^\[\]\\]{0,300}\])?\{[^{}\\]{0,300}\}",
         " ",
         text,
     )

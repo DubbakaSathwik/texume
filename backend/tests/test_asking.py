@@ -1,10 +1,12 @@
 """Asking AI about a resume: exact small changes, checked, and never saved by themselves."""
 
+import time
+
 import pytest
 from conftest import error
 
 from app.services.ai import AIBadOutput
-from app.services.asking import Change, apply, new_facts, read
+from app.services.asking import Change, apply, new_facts, read, words_of
 
 
 def answer(reply, *changes):
@@ -119,3 +121,13 @@ def test_the_look_is_not_checked_for_facts():
     assert new_facts(tex, [look], "") == []
     space = Change(r"\point{a}", r"\vspace{7pt}\point{a}")
     assert new_facts(tex, [space], "a") == []
+
+
+@pytest.mark.parametrize("piece", ["\\href[", "\\href{", "\\href[]", "%", "\\", "{", "\\hspace*"])
+def test_strange_text_is_read_quickly(piece):
+    started = time.perf_counter()
+    words_of(piece * (100_000 // len(piece)))
+    assert time.perf_counter() - started < 1
+    assert words_of(r"\href{https://a.example/1}{My site} 20\% \vspace{3pt}").split() == [
+        "My", "site", ".", "20%",
+    ]  # fmt: skip
