@@ -17,6 +17,7 @@ PRIVATE = [
     ("put", "/profile"),
     ("get", "/sections"),
     ("post", "/sections/sort"),
+    ("post", "/sections/objective/draft"),
     ("put", "/sections/projects"),
     ("post", "/sections/projects/approve"),
     ("post", "/sections/projects/discard"),
@@ -39,6 +40,8 @@ PRIVATE = [
     ("post", "/resumes/x/compile"),
     ("post", "/resumes/x/repair"),
     ("post", "/resumes/x/ask"),
+    ("put", "/resumes/x/sections"),
+    ("post", "/resumes/x/sections/suggest"),
 ]
 
 

@@ -152,11 +152,15 @@ function Row({
 }
 
 const PLACEHOLDER: Record<Kind, string> = {
+  objective: "The role you want and what you bring, in one or two sentences",
   projects: "### Weather Desk | Live demo | 2026\n- What it does",
   experience: "### Web intern | Campus Lab | Summer 2026\n- What you did",
   education: "### B.E. Computer Science | Your college | 2024 to 2028",
   tech_stack: "- Python\n- React",
+  achievements: "- First prize, City Hack, 2025",
   certificates: "- Python basics, Campus Lab",
+  activities: "- Coding club lead, 2025",
+  languages: "- English\n- Telugu",
   interests: "- Open source",
   hobbies: "- Sketching",
 };
@@ -439,7 +443,20 @@ function SectionFile({ section, text }: { section: Section; text: string }) {
   );
 }
 
-const COUNT = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven"];
+const COUNT = [
+  "No",
+  "One",
+  "Two",
+  "Three",
+  "Four",
+  "Five",
+  "Six",
+  "Seven",
+  "Eight",
+  "Nine",
+  "Ten",
+  "Eleven",
+];
 
 function PastePanel({
   left,

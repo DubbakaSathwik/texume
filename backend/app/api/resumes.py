@@ -17,6 +17,7 @@ from app.api.schemas import (
     FillCheckIn,
     FillCheckOut,
     FillIn,
+    LevelIn,
     RepairOut,
     ResumeEditIn,
     ResumeIn,
@@ -24,16 +25,18 @@ from app.api.schemas import (
     ResumeOut,
     ResumeSummary,
     RevisionIn,
+    SectionPlan,
     resume_out,
     summary,
 )
 from app.api.templates import find
 from app.core.auth import CurrentUser, User, limit
 from app.core.errors import AppError, conflict, not_found
-from app.models.content import Kind, ResumeContent
+from app.models.content import ResumeContent
 from app.repositories import Store
 from app.repositories.base import Doc
 from app.services import render
+from app.services.advising import Suggestion, suggest
 from app.services.ai import one_action
 from app.services.asking import ask as ask_ai
 from app.services.filling import build_content, header_of, questions
@@ -137,6 +140,31 @@ async def undo(resume_id: str, body: RevisionIn, user: User, store: StoreDep) ->
     return resume_out(saved)
 
 
+@router.put("/{resume_id}/sections", status_code=204)
+async def save_sections(resume_id: str, body: SectionPlan, user: User, store: StoreDep) -> None:
+    """Remembers the choice and order. The document changes only when it is filled."""
+    if not await store.resumes.set_plan(user, resume_id, body.model_dump(mode="json")):
+        raise not_found("That resume")
+
+
+@router.post("/{resume_id}/sections/suggest")
+async def suggest_sections(
+    resume_id: str,
+    body: LevelIn,
+    request: Request,
+    user: User,
+    store: StoreDep,
+    provider: ProviderDep,
+    profile: ProfileDep,
+) -> Suggestion:
+    """What AI would include, in which order, and why. Saves nothing."""
+    limit(request, user, "ai", AI_PER_MINUTE)
+    await _load(store, user, resume_id)
+    texts = await store.sections.texts(user, profile["_id"])
+    async with one_action(store, user):
+        return await suggest(provider, profile["target_role"], body.level, texts)
+
+
 @router.post("/{resume_id}/fill/check")
 async def fill_check(
     resume_id: str, body: FillCheckIn, user: User, store: StoreDep, profile: ProfileDep
@@ -163,8 +191,7 @@ async def fill(
     if not content.sections:
         raise AppError(422, "nothing_to_fill", "Those sections are empty. Add details first.")
     template = doc["template"]
-    order = [Kind(name) for name in template["section_order"]]
-    tex = render.render(template["preamble"], content, order)
+    tex = render.render(template["preamble"], content, chosen)
     if len(tex) > MAX_TEX:
         raise AppError(422, "too_long", "That is too much for one resume. Choose fewer sections.")
     saved = await store.resumes.update(
@@ -264,8 +291,7 @@ async def ask(
     """An answer and, if wanted, a proposed change. Nothing is saved here."""
     limit(request, user, "ai", AI_PER_MINUTE)
     doc = await _load_at(store, user, resume_id, body.revision)
-    sections = await store.sections.all(user, profile["_id"])
-    known = "\n".join(s["active"]["text"] for s in sections.values() if s["active"])
+    known = "\n".join((await store.sections.texts(user, profile["_id"])).values())
     earlier = [("Person" if turn.who == "you" else "You", turn.text) for turn in body.earlier]
     async with one_action(store, user):
         found = await ask_ai(provider, compiler, doc["tex"], body.message, earlier, known)

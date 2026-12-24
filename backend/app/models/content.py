@@ -1,31 +1,42 @@
 """Structured resume content. AI returns this shape; templates are filled from it."""
 
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
 
 
 class Kind(StrEnum):
+    objective = "objective"
     projects = "projects"
     experience = "experience"
     education = "education"
     tech_stack = "tech_stack"
+    achievements = "achievements"
     certificates = "certificates"
+    activities = "activities"
+    languages = "languages"
     interests = "interests"
     hobbies = "hobbies"
 
 
+Level = Literal["student", "experienced"]
+
 TITLES = {
+    Kind.objective: "Objective",
     Kind.projects: "Projects",
     Kind.experience: "Experience",
     Kind.education: "Education",
     Kind.tech_stack: "Tech stack",
+    Kind.achievements: "Achievements",
     Kind.certificates: "Certificates",
+    Kind.activities: "Activities",
+    Kind.languages: "Languages",
     Kind.interests: "Interests",
     Kind.hobbies: "Hobbies",
 }
 ENTRY_KINDS = {Kind.projects, Kind.experience, Kind.education, Kind.certificates}
+POINT_KINDS = {Kind.achievements, Kind.activities}  # one bullet point for each item
 
 
 def _one_line(value: object) -> object:

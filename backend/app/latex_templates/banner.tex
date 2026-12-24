@@ -21,9 +21,10 @@
 \titlespacing*{\section}{0pt}{14pt}{4pt}
 
 % \resumeheader{name}{role}{contact}
-\newcommand{\resumeheader}[3]{\vspace*{-\dimexpr18mm+\topskip\relax}\nointerlineskip
-  {\setlength{\fboxsep}{0pt}\noindent\makebox[\textwidth][c]{\colorbox{band}{%
-    \begin{minipage}{\paperwidth}\vspace{11mm}\leftskip=18mm\rightskip=18mm plus 1fil
+\newcommand{\resumeheader}[3]{\vspace*{-\dimexpr1in+\topmargin+\headheight+\headsep+\topskip\relax}\nointerlineskip
+  {\setlength{\fboxsep}{0pt}\noindent\hspace*{-\dimexpr1in+\oddsidemargin\relax}\makebox[0pt][l]{\colorbox{band}{%
+    \begin{minipage}{\paperwidth}\vspace{11mm}\leftskip=\dimexpr1in+\oddsidemargin\relax
+      \rightskip=\dimexpr\paperwidth-\textwidth-1in-\oddsidemargin\relax plus 1fil
       \color{bandtext}{\LARGE\bfseries #1\par}\vspace{3pt}#2\par #3\par\vspace{7mm}%
     \end{minipage}}}\par}}
 

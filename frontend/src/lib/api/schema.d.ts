@@ -146,6 +146,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sections/objective/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft
+         * @description An objective written from the other sections. Saves nothing.
+         */
+        post: operations["draft_api_v1_sections_objective_draft_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sections/{kind}": {
         parameters: {
             query?: never;
@@ -373,6 +393,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/resumes/{resume_id}/sections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Sections
+         * @description Remembers the choice and order. The document changes only when it is filled.
+         */
+        put: operations["save_sections_api_v1_resumes__resume_id__sections_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/resumes/{resume_id}/sections/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest Sections
+         * @description What AI would include, in which order, and why. Saves nothing.
+         */
+        post: operations["suggest_sections_api_v1_resumes__resume_id__sections_suggest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/resumes/{resume_id}/fill/check": {
         parameters: {
             query?: never;
@@ -510,6 +570,13 @@ export interface components {
             /** New */
             new: string;
         };
+        /** DraftOut */
+        DraftOut: {
+            /** Text */
+            text: string;
+            /** Flags */
+            flags: components["schemas"]["Flag"][];
+        };
         /** FillCheckIn */
         FillCheckIn: {
             /** Sections */
@@ -559,7 +626,12 @@ export interface components {
          * Kind
          * @enum {string}
          */
-        Kind: "projects" | "experience" | "education" | "tech_stack" | "certificates" | "interests" | "hobbies";
+        Kind: "objective" | "projects" | "experience" | "education" | "tech_stack" | "achievements" | "certificates" | "activities" | "languages" | "interests" | "hobbies";
+        /** LevelIn */
+        LevelIn: {
+            /** Level */
+            level?: ("student" | "experienced") | null;
+        };
         /** MeOut */
         MeOut: {
             /** Email */
@@ -639,6 +711,15 @@ export interface components {
              */
             hint?: string;
         };
+        /** Reason */
+        Reason: {
+            kind: components["schemas"]["Kind"];
+            /**
+             * Why
+             * @default
+             */
+            why?: string;
+        };
         /** RepairOut */
         RepairOut: {
             resume: components["schemas"]["ResumeOut"];
@@ -715,6 +796,9 @@ export interface components {
             flags: components["schemas"]["Flag"][];
             /** Revision */
             revision: number;
+            /** Template Order */
+            template_order: components["schemas"]["Kind"][];
+            plan: components["schemas"]["SectionPlan"] | null;
         };
         /** ResumeSummary */
         ResumeSummary: {
@@ -772,6 +856,18 @@ export interface components {
              */
             revision?: number;
         };
+        /**
+         * SectionPlan
+         * @description Which sections a resume should have, and the order of all of them.
+         */
+        SectionPlan: {
+            /** Level */
+            level?: ("student" | "experienced") | null;
+            /** Order */
+            order: components["schemas"]["Kind"][];
+            /** Chosen */
+            chosen: components["schemas"]["Kind"][];
+        };
         /** SessionOut */
         SessionOut: {
             /** Token */
@@ -810,6 +906,21 @@ export interface components {
             updated: components["schemas"]["SectionOut"][];
             /** Not Placed */
             not_placed: string[];
+        };
+        /** Suggestion */
+        Suggestion: {
+            /** Sections */
+            sections: components["schemas"]["Reason"][];
+            /**
+             * Leave Out
+             * @default []
+             */
+            leave_out?: components["schemas"]["Reason"][];
+            /**
+             * Tip
+             * @default
+             */
+            tip?: string;
         };
         /** TemplateDetail */
         TemplateDetail: {
@@ -1108,6 +1219,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SortOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    draft_api_v1_sections_objective_draft_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LevelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftOut"];
                 };
             };
             /** @description Validation Error */
@@ -1651,6 +1795,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResumeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_sections_api_v1_resumes__resume_id__sections_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resume_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SectionPlan"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggest_sections_api_v1_resumes__resume_id__sections_suggest_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resume_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LevelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Suggestion"];
                 };
             };
             /** @description Validation Error */

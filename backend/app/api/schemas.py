@@ -15,7 +15,7 @@ from pydantic import (
     field_validator,
 )
 
-from app.models.content import TITLES, Flag, Kind
+from app.models.content import TITLES, Flag, Kind, Level
 from app.repositories.base import Doc
 from app.services.filling import Question
 from app.services.latex_text import safe_url
@@ -225,12 +225,36 @@ class ResumeSummary(BaseModel):
     updated_at: datetime
 
 
+class SectionPlan(In):
+    """Which sections a resume should have, and the order of all of them."""
+
+    level: Level | None = None
+    order: Annotated[list[Kind], Field(max_length=20)]
+    chosen: Annotated[list[Kind], Field(max_length=20)]
+
+    @field_validator("order", "chosen")
+    @classmethod
+    def once(cls, value: list[Kind]) -> list[Kind]:
+        return list(dict.fromkeys(value))
+
+
+class LevelIn(In):
+    level: Level | None = None
+
+
+class DraftOut(BaseModel):
+    text: str
+    flags: list[Flag]
+
+
 class ResumeOut(ResumeSummary):
     tex: str
     can_undo: bool
     has_working_version: bool
     flags: list[Flag]
     revision: int
+    template_order: list[Kind]
+    plan: SectionPlan | None
 
 
 class ResumeList(BaseModel):
@@ -239,7 +263,7 @@ class ResumeList(BaseModel):
 
 
 class FillCheckIn(In):
-    sections: Annotated[list[Kind], Field(min_length=1, max_length=7)]
+    sections: Annotated[list[Kind], Field(min_length=1, max_length=20)]
 
 
 class FillCheckOut(BaseModel):
@@ -290,5 +314,7 @@ def resume_out(doc: Doc) -> ResumeOut:
             "has_working_version": doc["last_good_tex"] is not None,
             "flags": doc["flags"],
             "revision": doc["revision"],
+            "template_order": doc["template"]["section_order"],
+            "plan": doc.get("plan"),
         }
     )

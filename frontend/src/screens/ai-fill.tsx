@@ -2,22 +2,36 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import { Flags } from "@/components/flags";
 import { Gate, LoadFailed, Loading } from "@/components/gate";
 import { ArrowLeft } from "@/components/icons";
-import { Button, ButtonLink, iconButton, Problem, Tag, WaitingBar } from "@/components/ui";
+import { SectionList } from "@/components/section-list";
+import {
+  Button,
+  ButtonLink,
+  iconButton,
+  Problem,
+  Segmented,
+  textLink,
+  WaitingBar,
+} from "@/components/ui";
 import {
   api,
+  type Flag,
   type Kind,
+  type Level,
   type Me,
+  type Plan,
   type Profile,
   type Question,
   type Resume,
   type Section,
+  type Suggestion,
 } from "@/lib/api";
 import { explain } from "@/lib/errors";
 import { useSession } from "@/lib/session";
+import { filled, move, startingPlan, usualPlan } from "@/lib/section-plan";
 import { sheetSections, type SheetSection } from "@/lib/tex";
 import { useLoad } from "@/lib/use-load";
 
@@ -35,27 +49,73 @@ function Load({ me }: { me: Me }) {
   return <Steps me={me} first={loaded.data[0]} sections={loaded.data[1]} />;
 }
 
-/** Sections most resumes have. When one is empty, it is worth asking about. */
-const EXPECTED: Kind[] = ["projects", "experience", "education", "tech_stack", "certificates"];
-const filled = (section: Section) => Boolean(section.active?.text.trim());
-
 function Steps({ me, first, sections }: { me: Me; first: Resume; sections: Section[] }) {
   const { refresh } = useSession();
   const ready = sections.filter(filled);
-  const missing = sections.filter((s) => !filled(s) && EXPECTED.includes(s.kind));
   const waiting = sections.filter((s) => s.pending);
 
   const [step, setStep] = useState<0 | 1 | 2>(0);
-  const [on, setOn] = useState(
-    () => new Set(ready.map((s) => s.kind).filter((kind) => EXPECTED.includes(kind))),
-  );
+  const [plan, setPlan] = useState(() => startingPlan(first.plan, first.template_order, sections));
+  const [advice, setAdvice] = useState<Suggestion | null>(null);
+  const [drafted, setDrafted] = useState<Flag[]>([]);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [resume, setResume] = useState(first);
-  const [busy, setBusy] = useState<"" | "checking" | "filling">("");
+  const [busy, setBusy] = useState<"" | "checking" | "filling" | "advising" | "drafting">("");
   const [failure, setFailure] = useState("");
 
-  const chosen = [...on, ...missing.map((s) => s.kind)];
+  const chosen = plan.order.filter((kind) => plan.chosen.includes(kind));
+  const title = (kind: Kind) => sections.find((s) => s.kind === kind)?.title ?? kind;
+
+  // Remembered shortly after the last change, and when leaving the screen.
+  const unsaved = useRef<Plan | null>(null);
+  useEffect(() => {
+    const save = () => {
+      if (unsaved.current) api.saveSections(first.id, unsaved.current).catch(() => {});
+      unsaved.current = null;
+    };
+    const timer = setTimeout(save, 600);
+    return () => clearTimeout(timer);
+  }, [plan, first.id]);
+  useEffect(
+    () => () => {
+      if (unsaved.current) api.saveSections(first.id, unsaved.current).catch(() => {});
+    },
+    [first.id],
+  );
+  const choose = (change: (now: Plan) => Plan) => setPlan((now) => (unsaved.current = change(now)));
+
+  const advise = async () => {
+    setBusy("advising");
+    setFailure("");
+    try {
+      setAdvice(await api.suggestSections(first.id, plan.level ?? null));
+    } catch (error) {
+      setFailure(explain(error));
+    }
+    setBusy("");
+    refresh().catch(() => {});
+  };
+
+  const follow = (found: Suggestion) => {
+    const kinds = found.sections.map((s) => s.kind);
+    choose((now) => ({ ...now, chosen: kinds, order: [...new Set([...kinds, ...now.order])] }));
+    setAdvice(null);
+  };
+
+  const draft = async (id: string) => {
+    setBusy("drafting");
+    setFailure("");
+    try {
+      const { text, flags } = await api.draftObjective(plan.level ?? null);
+      setAnswers((all) => ({ ...all, [id]: text }));
+      setDrafted(flags);
+    } catch (error) {
+      setFailure(explain(error));
+    }
+    setBusy("");
+    refresh().catch(() => {});
+  };
   const editorLink = `/editor?id=${first.id}`;
 
   const fill = async (given: Record<string, string>) => {
@@ -85,13 +145,6 @@ function Steps({ me, first, sections }: { me: Me; first: Resume; sections: Secti
       setFailure(explain(error));
     }
     setBusy("");
-  };
-
-  const flip = (kind: Kind, use: boolean) => {
-    const next = new Set(on);
-    if (use) next.add(kind);
-    else next.delete(kind);
-    setOn(next);
   };
 
   const answered = Object.values(answers).some((answer) => answer.trim());
@@ -128,10 +181,10 @@ function Steps({ me, first, sections }: { me: Me; first: Resume; sections: Secti
 
           {step === 0 && (
             <div className="up flex flex-col gap-12 web:gap-22">
-              <h1 className={heading}>What should AI use?</h1>
+              <h1 className={heading}>Which sections do you want?</h1>
               <p className={`hidden web:block ${note}`}>
                 {ready.length
-                  ? `Choose what goes into ${first.template_name}.`
+                  ? `Tick what goes into ${first.template_name}, and put it in order.`
                   : "Your sections are empty. Add your details first."}
               </p>
               {waiting.length > 0 && (
@@ -146,35 +199,58 @@ function Steps({ me, first, sections }: { me: Me; first: Resume; sections: Secti
                 </Problem>
               )}
               {ready.length > 0 ? (
-                <ul>
-                  {ready.map((section) => (
-                    <li key={section.kind}>
-                      <label className="flex min-h-56 items-center gap-14 border-b border-hairline text-[17px] font-semibold web:min-h-64">
-                        <input
-                          type="checkbox"
-                          checked={on.has(section.kind)}
-                          onChange={(event) => flip(section.kind, event.target.checked)}
-                          className="size-22 accent-umber"
-                        />
-                        <span className="leading-[1.3]">
-                          {section.title}
-                          <span className="block text-[14px] font-normal text-muted">
-                            {section.file_name}
-                          </span>
-                        </span>
-                      </label>
-                    </li>
-                  ))}
-                  {missing.map((section) => (
-                    <li
-                      key={section.kind}
-                      className="flex min-h-46 items-center gap-14 border-b border-hairline text-[17px] font-semibold last:border-0 web:min-h-56"
+                <>
+                  <div className="flex flex-wrap items-center gap-10">
+                    <Segmented<Level | "">
+                      label="I am"
+                      options={[
+                        { value: "student", label: "Student or fresher" },
+                        { value: "experienced", label: "Experienced" },
+                      ]}
+                      value={plan.level ?? ""}
+                      onChange={(level) => level && choose(() => usualPlan(level, sections))}
+                    />
+                    <Button
+                      disabled={busy !== "" || me.ai_actions_left < 1}
+                      onClick={() => void advise()}
                     >
-                      <span className="flex-1">{section.title}</span>
-                      <Tag>Missing</Tag>
-                    </li>
-                  ))}
-                </ul>
+                      {busy === "advising" ? "Thinking" : "Ask AI what to include"}
+                    </Button>
+                  </div>
+                  {busy === "advising" && <WaitingBar />}
+                  {advice && (
+                    <Advice
+                      advice={advice}
+                      title={title}
+                      onUse={() => follow(advice)}
+                      onClose={() => setAdvice(null)}
+                    />
+                  )}
+                  <SectionList
+                    rows={plan.order.map((kind) => {
+                      const section = sections.find((s) => s.kind === kind);
+                      const has = section !== undefined && filled(section);
+                      const on = plan.chosen.includes(kind);
+                      return {
+                        id: kind,
+                        title: title(kind),
+                        on,
+                        note: has ? "Ready" : on ? "Empty. We will ask you for it." : "Empty",
+                      };
+                    })}
+                    onToggle={(id, on) =>
+                      choose((now) => ({
+                        ...now,
+                        chosen: on
+                          ? [...now.chosen, id as Kind]
+                          : now.chosen.filter((kind) => kind !== id),
+                      }))
+                    }
+                    onMove={(from, to) =>
+                      choose((now) => ({ ...now, order: move(now.order, from, to) }))
+                    }
+                  />
+                </>
               ) : (
                 <ButtonLink look="gold" href="/my-details" className="min-h-54">
                   Add my details
@@ -184,11 +260,11 @@ function Steps({ me, first, sections }: { me: Me; first: Resume; sections: Secti
               {ready.length > 0 && (
                 <Button
                   look="gold"
-                  disabled={busy !== "" || on.size === 0}
+                  disabled={busy !== "" || chosen.length === 0}
                   className="min-h-54"
                   onClick={() => void next()}
                 >
-                  {busy === "" ? "Continue" : busy === "checking" ? "Checking" : "Filling"}
+                  {busy === "checking" ? "Checking" : busy === "filling" ? "Filling" : "Continue"}
                 </Button>
               )}
             </div>
@@ -213,22 +289,51 @@ function Steps({ me, first, sections }: { me: Me; first: Resume; sections: Secti
                   : "Answer what you like. Anything you leave empty is left out."}
               </p>
               {questions.map((question) => (
-                <label
-                  key={question.id}
-                  className="flex flex-col gap-2 text-[14px] font-semibold text-muted"
-                >
-                  <span className={questions.length === 1 ? "sr-only" : ""}>{question.prompt}</span>
-                  <input
-                    value={answers[question.id] ?? ""}
-                    maxLength={2000}
-                    placeholder={question.hint}
-                    disabled={busy !== ""}
-                    onChange={(event) =>
-                      setAnswers({ ...answers, [question.id]: event.target.value })
-                    }
-                    className="field h-54 w-full border-b-2 border-mauve bg-transparent text-[19px] font-normal text-ink placeholder:text-taupe"
-                  />
-                </label>
+                <div key={question.id} className="flex flex-col gap-10">
+                  <label className="flex flex-col gap-2 text-[14px] font-semibold text-muted">
+                    <span className={questions.length === 1 ? "sr-only" : ""}>
+                      {question.prompt}
+                    </span>
+                    {question.id === "section:objective" ? (
+                      <textarea
+                        value={answers[question.id] ?? ""}
+                        maxLength={900}
+                        rows={4}
+                        placeholder={question.hint}
+                        disabled={busy !== ""}
+                        onChange={(event) => {
+                          setDrafted([]);
+                          setAnswers({ ...answers, [question.id]: event.target.value });
+                        }}
+                        className="field w-full resize-y border-b-2 border-mauve bg-transparent py-10 text-[17px] leading-[1.5] font-normal text-ink placeholder:text-taupe"
+                      />
+                    ) : (
+                      <input
+                        value={answers[question.id] ?? ""}
+                        maxLength={2000}
+                        placeholder={question.hint}
+                        disabled={busy !== ""}
+                        onChange={(event) =>
+                          setAnswers({ ...answers, [question.id]: event.target.value })
+                        }
+                        className="field h-54 w-full border-b-2 border-mauve bg-transparent text-[19px] font-normal text-ink placeholder:text-taupe"
+                      />
+                    )}
+                  </label>
+                  {question.id === "section:objective" && (
+                    <div className="flex flex-col gap-8">
+                      <Button
+                        className="self-start"
+                        disabled={busy !== "" || me.ai_actions_left < 1}
+                        onClick={() => void draft(question.id)}
+                      >
+                        {busy === "drafting" ? "Writing" : "Write my objective with AI"}
+                      </Button>
+                      {busy === "drafting" && <WaitingBar />}
+                      <Flags flags={drafted} title="Not in your details. Is it true?" />
+                    </div>
+                  )}
+                </div>
               ))}
               {failure && <Problem>{failure}</Problem>}
               {busy === "filling" ? (
@@ -244,12 +349,16 @@ function Steps({ me, first, sections }: { me: Me; first: Resume; sections: Secti
                   <Button
                     type="submit"
                     look="gold"
-                    disabled={!answered}
+                    disabled={!answered || busy !== ""}
                     className="min-h-54 flex-1 px-10"
                   >
                     Add and fill
                   </Button>
-                  <Button className="min-h-54 flex-1 px-10" onClick={() => void fill({})}>
+                  <Button
+                    className="min-h-54 flex-1 px-10"
+                    disabled={busy !== ""}
+                    onClick={() => void fill({})}
+                  >
                     {questions.length === 1 ? "Skip section" : "Skip all"}
                   </Button>
                 </div>
@@ -286,11 +395,63 @@ function Steps({ me, first, sections }: { me: Me; first: Resume; sections: Secti
           sections={
             step === 2
               ? sheetSections(resume.tex)
-              : ready.filter((s) => on.has(s.kind)).map(outline)
+              : chosen.flatMap((kind) => ready.filter((s) => s.kind === kind)).map(outline)
           }
         />
       </aside>
     </div>
+  );
+}
+
+function Advice({
+  advice,
+  title,
+  onUse,
+  onClose,
+}: {
+  advice: Suggestion;
+  title: (kind: Kind) => string;
+  onUse: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <section
+      aria-label="What AI suggests"
+      className="up flex flex-col gap-12 rounded-[12px] bg-cream p-16 text-[15px] leading-[1.45]"
+    >
+      <h2 className="font-semibold">AI suggests this order</h2>
+      <ol className="flex list-decimal flex-col gap-6 pl-22">
+        {advice.sections.map(({ kind, why }) => (
+          <li key={kind}>
+            <b className="font-semibold">{title(kind)}</b>
+            {why && <span className="block text-[14px] text-muted">{why}</span>}
+          </li>
+        ))}
+      </ol>
+      {advice.leave_out.length > 0 && (
+        <details>
+          <summary className={textLink}>
+            Leave out: {advice.leave_out.map((s) => title(s.kind)).join(", ")}
+          </summary>
+          <ul className="flex flex-col gap-6">
+            {advice.leave_out.map(({ kind, why }) => (
+              <li key={kind}>
+                <b className="font-semibold">{title(kind)}</b> {why}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {advice.tip && <p>{advice.tip}</p>}
+      <div className="flex gap-8">
+        <Button look="dark" onClick={onUse}>
+          Use this
+        </Button>
+        <Button className="bg-paper" onClick={onClose}>
+          No thanks
+        </Button>
+      </div>
+    </section>
   );
 }
 

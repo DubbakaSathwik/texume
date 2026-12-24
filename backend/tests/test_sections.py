@@ -40,14 +40,18 @@ def sort(person, text=PASTE):
     return person.call("post", "/sections/sort", json={"text": text})
 
 
-def test_new_user_sees_seven_empty_sections(asha):
+def test_new_user_sees_empty_sections(asha):
     sections = asha.ok("get", "/sections")
     assert [s["title"] for s in sections] == [
+        "Objective",
         "Projects",
         "Experience",
         "Education",
         "Tech stack",
+        "Achievements",
         "Certificates",
+        "Activities",
+        "Languages",
         "Interests",
         "Hobbies",
     ]

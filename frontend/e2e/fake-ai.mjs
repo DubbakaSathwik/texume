@@ -41,6 +41,19 @@ function answer(system, user) {
     const tex = between(user, "Document:\n<user_data>\n", "\n</user_data>");
     return `\`\`\`latex\n${tex.replaceAll("\\badcommand", "")}\n\`\`\``;
   }
+  if (system.startsWith("You advise"))
+    return JSON.stringify({
+      sections: [
+        { kind: "objective", why: "Says at once which role you want." },
+        { kind: "education", why: "You are still studying." },
+        { kind: "projects", why: "Weather Desk is your strongest work." },
+        { kind: "tech_stack", why: "Shows the tools you know." },
+      ],
+      leave_out: [{ kind: "hobbies", why: "Empty, and it adds little." }],
+      tip: "Add a date to each project.",
+    });
+  if (system.startsWith("You write the objective"))
+    return JSON.stringify({ text: "Seeks a web role using Python and React, trained at MIT." });
   if (system.startsWith("You help")) {
     const tex = between(user, "The document:\n<user_data>\n", "\n</user_data>");
     const change = (reply, old, next) =>

@@ -81,6 +81,17 @@ export const client: Api = {
       json: { message, earlier, revision },
       wait: AI_WAIT,
     }),
+  saveSections: async (resume, plan) => {
+    await request(`/resumes/${id(resume)}/sections`, { method: "PUT", json: plan });
+  },
+  suggestSections: (resume, level) =>
+    json(`/resumes/${id(resume)}/sections/suggest`, {
+      method: "POST",
+      json: { level },
+      wait: AI_WAIT,
+    }),
+  draftObjective: (level) =>
+    json("/sections/objective/draft", { method: "POST", json: { level }, wait: AI_WAIT }),
   checkFill: async (resume, sections) =>
     (
       await json<{ questions: Question[] }>(`/resumes/${id(resume)}/fill/check`, {

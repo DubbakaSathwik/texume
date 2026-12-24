@@ -3,7 +3,7 @@
 import re
 import unicodedata
 
-from app.models.content import Flag, SectionContent
+from app.models.content import POINT_KINDS, Flag, Kind, SectionContent
 
 _MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
 _FULL_MONTHS = (
@@ -81,7 +81,7 @@ def check_section(section: SectionContent, source: str) -> list[Flag]:
         for point in entry.points:
             look(point, every_word=False)
     for item in section.items:
-        look(item, every_word=True)
+        look(item, every_word=section.kind not in {Kind.objective, *POINT_KINDS})
     return flags
 
 

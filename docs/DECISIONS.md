@@ -67,5 +67,10 @@
 | D-46 | Imported templates may have a sidebar and a full-width band | Owner's example has both. The ready-made templates keep one column, because some ATS software mixes up two |
 | D-47 | AI help offers small, exact changes that the person approves | Nothing changes unseen, the rest of the document stays as it was, and short answers fit Groq's limit |
 | D-48 | Print draws the pages as 300 dpi pictures and uses the browser's print window | Works without a PDF viewer inside the page, so the content policy stays strict |
+| D-49 | The person chooses the sections and their order. The template's order is only the first suggestion | Owner: the layout should not be fixed |
+| D-50 | Eleven sections: Objective, Achievements, Activities and Languages are new | Usual for students and freshers |
+| D-51 | Section files are a view in the editor. One LaTeX document is stored and compiled | Nothing can get out of step, and Download, Print, AI help and Undo work as before |
+| D-52 | Moving a section, removing one or changing margins edits the document as text, and can be undone | The person's own edits in the code stay |
+| D-53 | Margins are stored in the document's `geometry` line, 5 to 60 mm | No extra setting to keep in step with the code |
 
 Superseded: D-41 by D-45. D-02 by D-43. D-31 now uses one deploy hook. Separate Render services. Firebase, Clerk, Vite and Google Cloud Run from the first plan.

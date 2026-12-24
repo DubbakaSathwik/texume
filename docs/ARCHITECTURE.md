@@ -71,6 +71,9 @@ Repository functions require the verified user and add `owner_uid` to every quer
 | `GET /resumes`, `POST /resumes` | List (paged), create from a template |
 | `GET /resumes/{id}`, `PUT /resumes/{id}`, `DELETE /resumes/{id}` | Read, save LaTeX, delete |
 | `POST /resumes/{id}/undo` | Bring back the text from before the last fill or repair |
+| `PUT /resumes/{id}/sections` | Remember the chosen sections and order |
+| `POST /resumes/{id}/sections/suggest` | AI suggests sections and order. Saves nothing |
+| `POST /sections/objective/draft` | AI writes an objective from the other sections. Saves nothing |
 | `POST /resumes/{id}/fill/check` | List missing details to ask about |
 | `POST /resumes/{id}/fill` | Fill from chosen sections and answers |
 | `POST /resumes/{id}/compile` | Return the PDF or errors with line numbers |
@@ -83,6 +86,9 @@ Error format: `{"error": {"code": "ai_limit_reached", "message": "...", "fields"
 
 ## Templates
 A template is a LaTeX preamble that defines five commands: `\resumeheader`, `\section`, `\entry`, `\point` and `\items`. One piece of code writes the text using them. Changing the look means changing the preamble only, and AI import has to write only the preamble. This keeps every template to one column.
+
+## Section files, order and margins
+`frontend/src/lib/tex-files.ts` cuts the document at its `\section` lines into files and joins them again without changing a character. It also moves sections and reads and writes the margins. The backend always gets the whole document.
 
 ## Section text
 Sections are Markdown in a fixed shape: `### Title | Detail | Date`, an optional `Link:` line, then `- ` points. Text in this shape is filled without AI. Other text is structured by AI first, then checked.

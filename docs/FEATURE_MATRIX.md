@@ -14,13 +14,16 @@ All features are for signed-in users unless noted. Data access is "owner only" t
 | F-08 | `.md` section files | 006 | My details | `/sections/{kind}/file` | sections | File matches the active text |
 | F-09 | Three built-in templates | 007 | Templates | `/templates` | files | Short, long, missing and special-character content all compile |
 | F-10 | Import a template | 012 | Templates | `/templates/import` | templates | Wrong type and size refused; 3 of 5 samples usable; fallback offered |
-| F-11 | Choose sections | 008 | AI fill | `/fill/check` | sections | Unticked sections are absent |
+| F-11 | Choose and order sections, with AI advice | 008, owner | AI fill | `/sections`, `/sections/suggest`, `/fill/check` | sections, resumes | Unticked sections are absent; order is kept |
+| F-11a | AI writes the objective | owner | AI fill | `/sections/objective/draft` | sections | Unknown names are flagged |
 | F-12 | Ask what is missing | 008 | AI fill | `/fill/check` | sections | Skip leaves no empty heading |
 | F-13 | Fill the template | 008 | AI fill | `/fill` | resumes | Facts trace to source; later section edits do not change it |
 | F-14 | Code editor and preview | 009 | Editor | `PUT /resumes/{id}`, `/compile` | resumes | Edit, compile, error line shown |
 | F-15 | Automatic error repair | 010 | Editor | `/repair` | resumes | At most 3 attempts; words unchanged; last good version kept |
 | F-14a | AI help and changes | owner | Editor | `/ask` | resumes | Every change shown first, compiles, can be undone |
 | F-14b | Full screen and print layout | owner | Editor | `/compile` | none stored | Whole pages, zoom, prints only the pages |
+| F-14c | One file per section | owner | Editor | `PUT /resumes/{id}` | resumes | Same paper; errors name the file |
+| F-14d | Move or remove sections, page margins | owner | Editor | `PUT /resumes/{id}` | resumes | Text unchanged; can be undone |
 | F-16 | Download PDF | 011 | Editor | `/compile` | none stored | File opens; text can be selected |
 | F-17 | Mobile layout | 014 | All | none | none | Playwright at 390 px; no sideways scroll at 360 px |
 | F-18 | Error and empty states | 015 | All | all | none | Offline, sleeping server, AI busy, not found |

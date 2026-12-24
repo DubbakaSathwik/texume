@@ -18,6 +18,9 @@ export type LatexError = { line: number | null; message: string };
 export type Pdf = { blob: Blob; pages: number; revision: number };
 export type Repair = { resume: Resume; fixed: boolean; attempts: number; errors: LatexError[] };
 
+export type Level = Schema["LevelIn"]["level"] & string;
+export type Plan = Schema["SectionPlan"];
+export type Suggestion = Required<Schema["Suggestion"]>;
 export type Turn = Schema["Turn"];
 export type Ask = Omit<Schema["AskOut"], "flags"> & { flags: Flag[] };
 
@@ -64,7 +67,7 @@ export interface Api {
   resumes(): Promise<ResumeSummary[]>;
   createResume(templateId: string): Promise<Resume>;
   resume(id: string): Promise<Resume>;
-  /** `fromAi` keeps the text from before, for "Undo last AI change" */
+  /** `fromAi` keeps the text from before, for "Undo last change" */
   saveResume(id: string, tex: string, revision: number, fromAi?: boolean): Promise<Resume>;
   deleteResume(id: string): Promise<void>;
   undo(id: string, revision: number): Promise<Resume>;
@@ -72,6 +75,11 @@ export interface Api {
   repair(id: string, revision: number): Promise<Repair>;
   /** Answers, and may propose a change. Saves nothing. */
   ask(id: string, message: string, earlier: Turn[], revision: number): Promise<Ask>;
+  /** Remembers which sections, in which order. Does not change the document. */
+  saveSections(id: string, plan: Plan): Promise<void>;
+  suggestSections(id: string, level: Level | null): Promise<Suggestion>;
+  /** An objective written from the other sections. Saves nothing. */
+  draftObjective(level: Level | null): Promise<{ text: string; flags: Flag[] }>;
   checkFill(id: string, sections: Kind[]): Promise<Question[]>;
   fill(
     id: string,

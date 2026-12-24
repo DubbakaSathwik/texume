@@ -40,3 +40,15 @@ Sign-in, API client, every screen on real data, offline edits, wake-up handling,
 Full test suites, security review, GitHub Actions (quality, tests, security, build, deploy, check), Dependabot, weekly scan, `render.yaml`, deployment guide, final handoff.
 **Done when:** checks pass on GitHub and the live link works after the owner merges.
 **Status:** files, checks and guide done. Open: the owner's merge and accounts, the live link, real AI.
+
+## Phase 5: Editor
+Run and see errors, AI help and changes, full screen, print. **Status:** done and live.
+
+## Phase 6: Sections
+Eleven sections, checklist, order, AI advice, one file per section, page margins. **Status:** done, waits for the owner's merge.
+
+## Phase 7: ATS review
+Role and job description, reviews by Gemini, Groq and NVIDIA, and one review of the three. **Status:** todo. Steps are in `handoffs/PHASE_6_HANDOFF.md`.
+
+## Phase 8: History and automatic saving
+Owner, 24 Dec 2026: each person's edited resumes are kept in MongoDB in their profile for 30 days, so that work is easy to resume; everything saves by itself, with an auto-save button; nothing is lost when the internet or something else fails. **Status:** todo. Steps are in `handoffs/PHASE_6_HANDOFF.md`.

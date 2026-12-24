@@ -63,11 +63,13 @@ const colours = HighlightStyle.define([
 
 export function CodeEditor({
   ref,
+  label = "LaTeX code",
   initial,
   onChange,
   onCompile,
 }: {
   ref: Ref<EditorHandle>;
+  label?: string;
   initial: string;
   onChange: (text: string) => void;
   onCompile: () => void;
@@ -75,6 +77,7 @@ export function CodeEditor({
   const holder = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView>(null);
   const start = useRef(initial);
+  const name = useRef(label);
   const handlers = useRef({ onChange, onCompile });
   useEffect(() => {
     handlers.current = { onChange, onCompile };
@@ -105,7 +108,7 @@ export function CodeEditor({
           errorLines,
           theme,
           EditorView.contentAttributes.of({
-            "aria-label": "LaTeX code",
+            "aria-label": name.current,
             autocapitalize: "off",
             autocorrect: "off",
             spellcheck: "false",

@@ -190,7 +190,7 @@ test("AI help answers, and changes the resume only when told to", async ({ page 
   await page.getByRole("button", { name: /^Close/ }).click();
   const preview = page.getByRole("figure", { name: "Resume preview" });
   await expect(preview).toContainText("HackTown");
-  await page.getByRole("button", { name: "Undo last AI change" }).click();
+  await page.getByRole("button", { name: "Undo last change" }).click();
   await expect(preview).not.toContainText("HackTown");
   if (isPhone(page)) await page.getByRole("button", { name: "code", exact: true }).click();
   await expect(code).not.toContainText("HackTown");

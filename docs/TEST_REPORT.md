@@ -1,5 +1,19 @@
 # Test report
 
+## Phase 6: sections, 24 Dec 2026
+| Suite | Result |
+|---|---|
+| Backend, with real MongoDB and compiler | 296 passed |
+| Browser, against the real combined image | 68 passed: 34 at 1280 px, 34 at 390 px. AI answers are prepared ones |
+| Website unit tests | 19 passed. Splitting and joining gives back exactly the same document, also with odd content |
+| Real AI: 5 histories sorted with the new sections | 5 passed. The prizes were kept, and the hidden instruction was ignored |
+| Real AI: advice and objective, for a student and an experienced person, 2 runs | All usable, no invented names or numbers. The first objectives praised too much ("extensive", "proven"), so the prompt was made stricter |
+| Margins of 8, 18 and 30 mm on Banner and on a sidebar design | Compared by eye. The Banner name was cut off at 8 mm; fixed, with a test |
+
+**Found and fixed on the way:** with one file, a compile error was announced twice to screen readers.
+
+**Not tested:** Safari, Firefox, real phones, screen readers, and `m0002` on the live Atlas database.
+
 ## Phase 5: editor, 24 Dec 2026
 | Suite | Result |
 |---|---|

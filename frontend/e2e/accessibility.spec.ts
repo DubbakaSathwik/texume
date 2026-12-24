@@ -56,10 +56,27 @@ test("every screen passes the automatic accessibility rules", async ({ page }) =
   await expect(page.getByText("Page 1 of 1")).toBeVisible();
   await check(page, "full-screen preview");
   await page.getByRole("button", { name: "Close full screen" }).click();
+  await page.getByRole("button", { name: "Margins" }).click();
+  await page.getByLabel("top").fill("2"); // shows the problem
+  await check(page, "margins");
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  if (isPhone(page)) await page.getByRole("button", { name: "code", exact: true }).click();
+  await page.getByRole("button", { name: "Split sections" }).click();
+  await check(page, "section files");
+  await page.getByRole("button", { name: "One file" }).click();
   await page.getByRole("link", { name: "AI fill" }).filter({ visible: true }).click();
   await expect(page.getByRole("button", { name: "Continue" })).toBeVisible();
+  await page.getByRole("button", { name: "Student or fresher" }).click();
+  await page.getByRole("button", { name: "Ask AI what to include" }).click();
+  await expect(page.getByRole("button", { name: "Use this" })).toBeVisible();
   await check(page, "AI fill, choosing");
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("button", { name: "Skip all" })).toBeVisible();
   await check(page, "AI fill, questions");
+  await page.getByRole("button", { name: "Skip all" }).click();
+  await page.getByRole("link", { name: "Open in editor" }).click();
+  if (isPhone(page)) await page.getByRole("button", { name: "preview", exact: true }).click();
+  await page.getByRole("button", { name: "Sections", exact: true }).click();
+  await expect(page.getByRole("checkbox", { name: "Projects" })).toBeVisible();
+  await check(page, "sections in the editor");
 });
