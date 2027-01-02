@@ -2,6 +2,8 @@
 
 Paste your story. Get a resume.
 
+![Texume home page, with a sample resume](docs/images/home.jpg)
+
 Texume sorts a person's history into sections with AI, fills a LaTeX template from them, and exports a PDF.
 
 **Status:** Built, tested and ready to put online (Phase 4). Real AI and the live hosts have not been tried yet. To go live, follow [the deployment guide](docs/DEPLOYMENT.md).
