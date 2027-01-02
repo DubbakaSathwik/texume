@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Texume: paste your story, get a resume</title>
+<meta name="description" content="Paste your portfolio, old resume or notes. Texume sorts them into sections, fills a LaTeX template and gives you a PDF.">
+<meta name="theme-color" content="#ede7d9">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Texume: paste your story, get a resume">
+<meta property="og:description" content="Paste your portfolio, old resume or notes. Texume sorts them into sections, fills a LaTeX template and gives you a PDF.">
+<meta property="og:image" content="https://raw.githubusercontent.com/DubbakaSathwik/texume/main/landing/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg">
+<style>
+@font-face{font-family:Hanken;src:url(fonts/hanken-grotesk-400.woff2);font-weight:400;font-display:swap}
+@font-face{font-family:Hanken;src:url(fonts/hanken-grotesk-600.woff2);font-weight:600;font-display:swap}
+@font-face{font-family:Stix;src:url(fonts/stix-two-text-400.woff2);font-weight:400;font-display:swap}
+@font-face{font-family:Stix;src:url(fonts/stix-two-text-600.woff2);font-weight:600;font-display:swap}
+@font-face{font-family:Jet;src:url(fonts/jetbrains-mono-400.woff2);font-display:swap}
+:root{--ink:#2b251e;--umber:#4b4237;--gold:#d5a021;--cream:#ede7d9;--muted:#5f574c;--ground:#fbf8f1;--paper:#fffdf8;--line:#cfc5b2}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;color-scheme:light;background:var(--cream);color:var(--ink);font:17px/1.55 Hanken,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--umber);outline-offset:3px}
+.dark :focus-visible{outline-color:var(--gold)}
+.band{padding:clamp(56px,8vw,104px) max(16px,calc((100vw - 1180px)/2),5vw)}
+h1,h2,h3,p{margin:0}
+h1,h2{font-weight:600;letter-spacing:-.04em;line-height:1.05;text-wrap:balance}
+h1{font-size:clamp(40px,5.4vw,68px)}
+h2{font-size:clamp(32px,4vw,48px)}
+h3{font-size:21px;line-height:1.25;letter-spacing:-.02em}
+.muted{color:var(--muted)}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:16px!important;padding-bottom:16px!important}
+header svg,footer svg{display:block;width:112px;height:25px}
+.btn{display:inline-flex;align-items:center;min-height:56px;padding:0 26px;border-radius:11px;background:var(--gold);font-weight:600;text-decoration:none}
+.btn.small{min-height:46px;padding:0 18px;background:var(--umber);color:var(--ground);font-size:15px}
+.btn.ink{background:var(--ink);color:var(--ground)}
+.btn:hover{filter:brightness(1.07)}
+
+.hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:56px;align-items:center;padding-top:28px;padding-bottom:88px}
+.say{display:grid;gap:24px;justify-items:start}
+.say p{max-width:30em}
+.say .note{font-size:15px}
+.show{position:relative;display:grid;justify-items:center;gap:20px}
+.scrap{position:absolute;left:-26px;top:54px;width:210px;padding:16px;background:var(--umber);color:var(--cream);font:13px/1.7 Jet,monospace;transform:rotate(-5deg);border-radius:4px}
+.sheet{position:relative;width:min(400px,86%);margin-left:70px;min-height:520px;background:var(--paper);font:15px/1.5 Stix,Georgia,serif;box-shadow:0 30px 60px -30px rgba(75,66,55,.55)}
+.sheet div{padding:34px 34px 14px}
+.sheet b{display:block;font-size:32px;line-height:1.2}
+.sheet section{padding:8px 34px}
+.sheet section strong{display:block;margin:0 0 4px;font-size:17px;border-bottom:2px solid var(--gold)}
+.sheet p{margin:0}
+.sheet[data-look=centered] div,.sheet[data-look=centered] section strong{text-align:center}
+.sheet[data-look=centered] section strong{border-color:var(--line)}
+.sheet[data-look=banner] div{background:var(--umber);color:var(--ground);margin-bottom:10px;padding-bottom:26px}
+.sheet[data-look=banner] section strong{border:0}
+.looks{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-left:70px}
+.looks button{min-height:44px;padding:0 16px;border:1.5px solid var(--umber);border-radius:10px;background:none;color:var(--ink);font:600 15px Hanken,system-ui,sans-serif;cursor:pointer}
+.looks button[aria-pressed=true]{background:var(--umber);color:var(--ground)}
+.show small{font-size:14px;color:var(--muted);margin-left:70px}
+
+.light{background:var(--ground)}
+.steps{list-style:none;margin:48px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px}
+.steps li{border-top:2px solid var(--ink);padding-top:18px;display:grid;gap:10px;align-content:start}
+
+.dark{background:var(--umber);color:var(--ground)}
+.ats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:64px;align-items:center}
+.ats>div:first-child{display:grid;gap:20px}
+.dark p{color:var(--cream)}
+.card{background:var(--ground);color:var(--ink);border-radius:16px;padding:28px;display:grid;gap:18px}
+.card p{color:var(--ink)}
+.row{display:grid;grid-template-columns:72px 1fr 34px;gap:12px;align-items:center;font-size:16px}
+.row i{height:12px;border-radius:6px;background:var(--cream);overflow:hidden}
+.row i::after{content:"";display:block;height:100%;width:var(--v);background:var(--umber)}
+.row.all{font-weight:600}.row.all i::after{background:var(--gold)}
+.card small{font-size:14px;color:var(--muted)}
+
+.data{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:24px 64px}
+dl{margin:0;display:grid;gap:22px}
+dt{font-weight:600;font-size:19px;letter-spacing:-.01em}
+dd{margin:4px 0 0;color:var(--muted)}
+.data dl>div{border-top:1px solid var(--line);padding-top:18px}
+.data .key dd{color:var(--ink)}
+
+.end{background:var(--gold);padding-bottom:36px}
+.end>div{display:flex;justify-content:space-between;align-items:end;gap:32px;flex-wrap:wrap}
+.end h2{max-width:13em;font-size:clamp(36px,5.4vw,64px)}
+footer{margin-top:64px;border-top:2px solid var(--ink);padding-top:22px;display:flex;justify-content:space-between;gap:16px 40px;flex-wrap:wrap;font-size:16px}
+footer a,.line a{display:inline-block;padding:10px 0}
+@media(max-width:860px){
+.hero,.ats,.data{grid-template-columns:minmax(0,1fr)}
+.hero{gap:44px}
+.steps{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:480px){
+.scrap{left:0;top:0;width:168px;font-size:13px}
+.sheet{width:100%;margin:104px 0 0;min-height:0;padding-bottom:20px}
+.sheet div{padding:26px 24px 12px}.sheet section{padding:8px 24px}
+.looks,.show small{margin-left:0}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="band"><a href="#top" aria-label="Texume, top of page" id="top"><svg xmlns="http://www.w3.org/2000/svg" width="112" height="25" viewBox="0 -717 3288 737" role="img" aria-label="Texume"><path fill="#2B251E" d="M227 0V-581H11V-697H573V-581H358V0ZM733 10Q669 10 623 -11Q577 -32 547.5 -67.5Q518 -103 504 -148.5Q490 -194 490 -244Q490 -292 504 -338Q518 -384 546 -421Q574 -458 618.5 -480.5Q663 -503 725 -503Q783 -503 826 -483.5Q869 -464 897 -429.5Q925 -395 939.5 -349Q954 -303 954 -251Q954 -244 953.5 -231.5Q953 -219 951 -205H614Q619 -152 653.5 -125Q688 -98 740 -98Q778 -98 814 -111.5Q850 -125 878 -150L940 -66Q905 -39 874 -22Q843 -5 809.5 2.5Q776 10 733 10ZM831 -267Q833 -275 834.5 -283Q836 -291 836 -298Q836 -319 828 -337.5Q820 -356 806 -370Q792 -384 772.5 -391.5Q753 -399 728 -399Q691 -399 666 -384Q641 -369 628.5 -345.5Q616 -322 613 -297H873ZM953 0 1121 -249 953 -493H1100L1204 -330L1308 -493H1455L1285 -249L1455 0H1308L1204 -166L1099 0ZM1665 10Q1605 10 1564.5 -14Q1524 -38 1504.5 -82Q1485 -126 1485 -185V-493H1609V-216Q1609 -182 1617 -155.5Q1625 -129 1645.5 -113.5Q1666 -98 1702 -98Q1746 -98 1768.5 -123Q1791 -148 1799.5 -192.5Q1808 -237 1808 -297V-493H1932V0H1808V-107L1825 -97Q1803 -40 1760 -15Q1717 10 1665 10ZM2010 0V-493H2135V-365L2108 -344Q2115 -391 2132 -422Q2149 -453 2172.5 -470.5Q2196 -488 2221.5 -495.5Q2247 -503 2272 -503Q2311 -503 2346 -488.5Q2381 -474 2407 -439Q2433 -404 2443 -343L2369 -316Q2384 -386 2412.5 -427Q2441 -468 2478.5 -485.5Q2516 -503 2558 -503Q2621 -503 2660 -475Q2699 -447 2717.5 -403.5Q2736 -360 2736 -311V0H2612V-281Q2612 -318 2602.5 -343.5Q2593 -369 2575 -382Q2557 -395 2528 -395Q2498 -395 2477 -379Q2456 -363 2445.5 -331Q2435 -299 2435 -249V0H2311V-283Q2311 -339 2290.5 -367Q2270 -395 2231 -395Q2200 -395 2178.5 -379Q2157 -363 2146 -331Q2135 -299 2135 -249V0ZM3028 10Q2964 10 2918 -11Q2872 -32 2842.5 -67.5Q2813 -103 2799 -148.5Q2785 -194 2785 -244Q2785 -292 2799 -338Q2813 -384 2841 -421Q2869 -458 2913.5 -480.5Q2958 -503 3020 -503Q3078 -503 3121 -483.5Q3164 -464 3192 -429.5Q3220 -395 3234.5 -349Q3249 -303 3249 -251Q3249 -244 3248.5 -231.5Q3248 -219 3246 -205H2909Q2914 -152 2948.5 -125Q2983 -98 3035 -98Q3073 -98 3109 -111.5Q3145 -125 3173 -150L3235 -66Q3200 -39 3169 -22Q3138 -5 3104.5 2.5Q3071 10 3028 10ZM3126 -267Q3128 -275 3129.5 -283Q3131 -291 3131 -298Q3131 -319 3123 -337.5Q3115 -356 3101 -370Q3087 -384 3067.5 -391.5Q3048 -399 3023 -399Q2986 -399 2961 -384Q2936 -369 2923.5 -345.5Q2911 -322 2908 -297H3168Z"/></svg></a><a class="btn small" href="https://texume-x8he.onrender.com">Sign in</a></header>
+
+<main>
+<section class="band hero">
+  <div class="say">
+    <h1>Paste your story. Get a resume.</h1>
+    <p>Paste your portfolio, old resume or notes. AI sorts them into sections, you approve each one, and Texume fills a LaTeX template to make your PDF.</p>
+    <a class="btn" href="https://texume-x8he.onrender.com">Make my resume</a>
+    <p class="muted note">Free to use, with an account. The app sleeps when nobody is using it, so it can take up to a minute to open. If you see an error, wait a moment and refresh.</p>
+  </div>
+  <div class="show">
+    <div class="scrap" aria-hidden="true">made weather desk, live. city forecasts, saves fav places<br><br>interned at campus lab, did event sign up pages<br><br>python fastapi react</div>
+    <div class="sheet" id="sheet" data-look="classic">
+      <div><b>Asha Rao</b>Full-stack developer, Hyderabad</div>
+      <section><strong>Projects</strong><p>Weather Desk, live demo</p><p>Shows city forecasts from a public API</p><p>Saves favourite places for each user</p></section>
+      <section><strong>Experience</strong><p>Web intern, Campus Lab</p><p>Built the event sign-up pages</p></section>
+      <section><strong>Education</strong><p>B.E. Computer Science and IT</p></section>
+      <section><strong>Tech stack</strong><p>Python, FastAPI, React</p></section>
+    </div>
+    <div class="looks" role="group" aria-label="Change the template">
+      <button type="button" id="look-classic" aria-pressed="true">Classic</button>
+      <button type="button" id="look-centered" aria-pressed="false">Centered</button>
+      <button type="button" id="look-banner" aria-pressed="false">Banner</button>
+    </div>
+    <small>Asha is a made-up example.</small>
+  </div>
+</section>
+
+<section class="band light">
+  <h2>From messy notes to a finished page</h2>
+  <ol class="steps">
+    <li><h3>Paste everything</h3><p class="muted">AI files each part under the right section. Names, numbers and dates it can't find in your text are marked, and nothing is used until you approve it.</p></li>
+    <li><h3>Pick a template</h3><p class="muted">Start with a one-column design that hiring software reads well, or upload a picture of a layout you like and edit the LaTeX that AI builds from it.</p></li>
+    <li><h3>Check and download</h3><p class="muted">Read every page before you save it. The PDF has real, selectable text, and your sections stay saved for the next resume.</p></li>
+  </ol>
+</section>
+
+<section class="band dark ats">
+  <div>
+    <h2>See how it scores before a recruiter does</h2>
+    <p>Add the role and the job description. Three AI reviewers each score your resume, and a last check weighs their answers.</p>
+    <p>You get the words the job asks for that your resume doesn't have, and what to fix first. It's a second opinion, not the score a company's own software will give you.</p>
+  </div>
+  <div class="card">
+    <p><strong>Web developer, first job</strong></p>
+    <div class="row"><span>Gemini</span><i style="--v:68%"></i><span>68</span></div>
+    <div class="row"><span>Groq</span><i style="--v:61%"></i><span>61</span></div>
+    <div class="row"><span>NVIDIA</span><i style="--v:65%"></i><span>65</span></div>
+    <div class="row all"><span>Overall</span><i style="--v:65%"></i><span>65</span></div>
+    <p><strong>Words to look at:</strong> TypeScript, testing, Git</p>
+    <p><strong>Fix first:</strong> say what the sign-up pages changed for the event.</p>
+    <small>Example numbers, not a real review.</small>
+  </div>
+</section>
+
+<section class="band light data" id="data">
+  <h2>Where your text goes</h2>
+  <dl>
+    <div class="key"><dt>Leave out what you wouldn't share</dt><dd>Texume uses outside AI services. Keep ID numbers, your home address and anything private out of what you paste.</dd></div>
+    <div><dt>Text you paste</dt><dd>Goes to Groq when you use an AI button, with NVIDIA as the backup.</dd></div>
+    <div class="key"><dt>Pictures and PDFs you upload</dt><dd>Go to Google's Gemini, with NVIDIA as the backup. On Gemini's free plan, Google can use what it receives to improve its products, and people there may read it. Upload a blank or sample layout, not a resume with real details.</dd></div>
+    <div><dt>Resume scores</dt><dd>Send your resume's text and the job description to all three. Email addresses, phone numbers and links are removed first, along with your name, but unusual formats can slip through. School and employer names are sent. The note on Gemini's free plan applies here too.</dd></div>
+    <div><dt>What is saved</dt><dd>Your account, sections and resumes. Other users can't open them. You can delete a resume or a template you added, but there is no button yet to delete your whole account.</dd></div>
+  </dl>
+</section>
+
+<section class="band data">
+  <h2>Good questions</h2>
+  <dl>
+    <div><dt>Do I need to know LaTeX?</dt><dd>No. Texume fills the page for you. The code editor is there if you want it, and AI can fix an error that breaks the page.</dd></div>
+    <div><dt>Will AI make things up?</dt><dd>It's told to use only your text, and Texume checks names, numbers and dates against what you wrote. A changed meaning can still slip past, so read each section before you approve it.</dd></div>
+    <div><dt>Is there a limit?</dt><dd>Yes, 30 AI actions a day for each account.</dd></div>
+    <div><dt>What if I forget my password?</dt><dd>Texume can't reset it yet, so keep it in a password manager.</dd></div>
+  </dl>
+</section>
+
+<section class="band end">
+  <div><h2>Write it once. Use it in every new resume.</h2><a class="btn ink" href="https://texume-x8he.onrender.com">Make my resume</a></div>
+  <footer><span><svg xmlns="http://www.w3.org/2000/svg" width="112" height="25" viewBox="0 -717 3288 737" role="img" aria-label="Texume"><path fill="#2B251E" d="M227 0V-581H11V-697H573V-581H358V0ZM733 10Q669 10 623 -11Q577 -32 547.5 -67.5Q518 -103 504 -148.5Q490 -194 490 -244Q490 -292 504 -338Q518 -384 546 -421Q574 -458 618.5 -480.5Q663 -503 725 -503Q783 -503 826 -483.5Q869 -464 897 -429.5Q925 -395 939.5 -349Q954 -303 954 -251Q954 -244 953.5 -231.5Q953 -219 951 -205H614Q619 -152 653.5 -125Q688 -98 740 -98Q778 -98 814 -111.5Q850 -125 878 -150L940 -66Q905 -39 874 -22Q843 -5 809.5 2.5Q776 10 733 10ZM831 -267Q833 -275 834.5 -283Q836 -291 836 -298Q836 -319 828 -337.5Q820 -356 806 -370Q792 -384 772.5 -391.5Q753 -399 728 -399Q691 -399 666 -384Q641 -369 628.5 -345.5Q616 -322 613 -297H873ZM953 0 1121 -249 953 -493H1100L1204 -330L1308 -493H1455L1285 -249L1455 0H1308L1204 -166L1099 0ZM1665 10Q1605 10 1564.5 -14Q1524 -38 1504.5 -82Q1485 -126 1485 -185V-493H1609V-216Q1609 -182 1617 -155.5Q1625 -129 1645.5 -113.5Q1666 -98 1702 -98Q1746 -98 1768.5 -123Q1791 -148 1799.5 -192.5Q1808 -237 1808 -297V-493H1932V0H1808V-107L1825 -97Q1803 -40 1760 -15Q1717 10 1665 10ZM2010 0V-493H2135V-365L2108 -344Q2115 -391 2132 -422Q2149 -453 2172.5 -470.5Q2196 -488 2221.5 -495.5Q2247 -503 2272 -503Q2311 -503 2346 -488.5Q2381 -474 2407 -439Q2433 -404 2443 -343L2369 -316Q2384 -386 2412.5 -427Q2441 -468 2478.5 -485.5Q2516 -503 2558 -503Q2621 -503 2660 -475Q2699 -447 2717.5 -403.5Q2736 -360 2736 -311V0H2612V-281Q2612 -318 2602.5 -343.5Q2593 -369 2575 -382Q2557 -395 2528 -395Q2498 -395 2477 -379Q2456 -363 2445.5 -331Q2435 -299 2435 -249V0H2311V-283Q2311 -339 2290.5 -367Q2270 -395 2231 -395Q2200 -395 2178.5 -379Q2157 -363 2146 -331Q2135 -299 2135 -249V0ZM3028 10Q2964 10 2918 -11Q2872 -32 2842.5 -67.5Q2813 -103 2799 -148.5Q2785 -194 2785 -244Q2785 -292 2799 -338Q2813 -384 2841 -421Q2869 -458 2913.5 -480.5Q2958 -503 3020 -503Q3078 -503 3121 -483.5Q3164 -464 3192 -429.5Q3220 -395 3234.5 -349Q3249 -303 3249 -251Q3249 -244 3248.5 -231.5Q3248 -219 3246 -205H2909Q2914 -152 2948.5 -125Q2983 -98 3035 -98Q3073 -98 3109 -111.5Q3145 -125 3173 -150L3235 -66Q3200 -39 3169 -22Q3138 -5 3104.5 2.5Q3071 10 3028 10ZM3126 -267Q3128 -275 3129.5 -283Q3131 -291 3131 -298Q3131 -319 3123 -337.5Q3115 -356 3101 -370Q3087 -384 3067.5 -391.5Q3048 -399 3023 -399Q2986 -399 2961 -384Q2936 -369 2923.5 -345.5Q2911 -322 2908 -297H3168Z"/></svg><br>Designed and built by Dubbaka Sathwik, CSIT student in Hyderabad.</span><span class="line"><a href="#data">Where your text goes</a> &nbsp; <a href="https://github.com/DubbakaSathwik/texume">Code on GitHub</a></span></footer>
+</section>
+</main>
+
+<script>{
+// Wakes the app while the visitor reads. The answer isn't readable from here, so the page never claims it is ready.
+fetch('https://texume-x8he.onrender.com/health',{mode:'no-cors',cache:'no-store'}).catch(()=>{});
+const sheet=document.getElementById('sheet'),all=[...document.querySelectorAll('.looks button')];
+for(const b of all)b.addEventListener('click',()=>{sheet.dataset.look=b.id.slice(5);for(const o of all)o.setAttribute('aria-pressed',o===b)});
+}</script>
+</body>
+</html>
